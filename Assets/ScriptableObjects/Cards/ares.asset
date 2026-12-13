@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c7783accd2967f98381f84f0c3f80600, type: 3}
+  m_Name: ares
+  m_EditorClassIdentifier: Assembly-CSharp::StrategicCardGame.Shared.CardData
+  CardId: ares
+  CardName: Ares
+  Description: "Se\xE7ilen rakip karta 3 hasar verir."
+  Artwork: {fileID: 0}
+  BasePower: 4
+  Ability: 1
+  AbilityValue: 3
+  Target: 2
