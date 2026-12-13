@@ -1,0 +1,65 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f73f76b5d401107c6acc611a487082ce, type: 3}
+  m_Name: StarterDeck
+  m_EditorClassIdentifier: Assembly-CSharp::StrategicCardGame.Shared.DeckDefinition
+  Entries:
+  - Card: {fileID: 11400000, guid: befada7a913c0d74ead8c9abf998b5aa, type: 2}
+    Count: 1
+  - Card: {fileID: 11400000, guid: fef3ed480f9957f42b00bf308d2444f7, type: 2}
+    Count: 1
+  - Card: {fileID: 11400000, guid: 2c9e645b2fb1a634b98dcccbf188d207, type: 2}
+    Count: 1
+  - Card: {fileID: 11400000, guid: 8760a247b0ad64547b0db22bb2408778, type: 2}
+    Count: 1
+  - Card: {fileID: 11400000, guid: cbcb5ee44f9476643b60ec1eda7b66fc, type: 2}
+    Count: 1
+  - Card: {fileID: 11400000, guid: cb334d027a73ed7489eb4e24542f56cf, type: 2}
+    Count: 1
+  - Card: {fileID: 11400000, guid: 3d7930c9fc58236479ba69cba9151c3b, type: 2}
+    Count: 1
+  - Card: {fileID: 11400000, guid: 0d5ef4111cf3f15468d3cb11c9dad582, type: 2}
+    Count: 1
+  - Card: {fileID: 11400000, guid: 65d37e261854326459fe277b5d79bf19, type: 2}
+    Count: 1
+  - Card: {fileID: 11400000, guid: f34be4afde019094a97b97ad6ce304fd, type: 2}
+    Count: 1
+  - Card: {fileID: 11400000, guid: 1e405c97667bb1043a6e39213fc1d050, type: 2}
+    Count: 1
+  - Card: {fileID: 11400000, guid: e5e707dc9f4addb4da782fb03fe095c8, type: 2}
+    Count: 1
+  - Card: {fileID: 11400000, guid: 4a895fe032927884c83db5f15cab0ee3, type: 2}
+    Count: 1
+  - Card: {fileID: 11400000, guid: 5da065f0869ff464d9bc2ad37eb99111, type: 2}
+    Count: 1
+  - Card: {fileID: 11400000, guid: 178b1696cba1e9843afeeac6fde0f40f, type: 2}
+    Count: 1
+  - Card: {fileID: 11400000, guid: 89053ab7b44a6c841b1c6f2c873c12bb, type: 2}
+    Count: 1
+  - Card: {fileID: 11400000, guid: b0a65be175116b049b22e476a25ed4bd, type: 2}
+    Count: 1
+  - Card: {fileID: 11400000, guid: d79253c9b11d87c4abcdf2486c5ad0b6, type: 2}
+    Count: 1
+  - Card: {fileID: 11400000, guid: 9bc661cae79522f4c8f45e041a4a31e8, type: 2}
+    Count: 1
+  - Card: {fileID: 11400000, guid: da9ee149136cf6149b908460f4efbcfd, type: 2}
+    Count: 1
+  - Card: {fileID: 11400000, guid: c97db9f3378203841bfb7b80d0b64742, type: 2}
+    Count: 1
+  - Card: {fileID: 11400000, guid: 4d2b2c47cff518e428f46a6d1ddfb9bb, type: 2}
+    Count: 1
+  - Card: {fileID: 11400000, guid: 26a175afb0119a04da709af09e866e48, type: 2}
+    Count: 1
+  - Card: {fileID: 11400000, guid: d8f38a87ee5a2bf4d91b4796071ca98a, type: 2}
+    Count: 1
+  - Card: {fileID: 11400000, guid: 13515bab300b5024285aab01964ae402, type: 2}
+    Count: 1
