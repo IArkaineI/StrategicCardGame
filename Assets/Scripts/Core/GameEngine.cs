@@ -14,7 +14,7 @@ namespace Core
         [Header("Kart Veritabanı")]
         [SerializeField] private CardData[] cardDatabase;
 
-        private CardInstance _pendingAbilityCard;
+        private CardInstance pendingAbilityCard;
         private CardData pendingAbilityData;
         private bool waitingForTarget;
 
