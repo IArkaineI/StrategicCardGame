@@ -15,3 +15,5 @@
 *.apk
 *.aab
 .DS_Store
+.vscode/
+*.slnx
