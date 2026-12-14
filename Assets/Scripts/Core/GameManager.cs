@@ -28,7 +28,7 @@ namespace Core
             // Test için otomatik başlat
             StartGame();
         }
-        
+
         private void OnEnable()
         {
             GameEvents.OnMulliganCompleted += OnMulliganCompleted;
@@ -38,7 +38,7 @@ namespace Core
         {
             GameEvents.OnMulliganCompleted -= OnMulliganCompleted;
         }
-        
+
         [ContextMenu("Start Game")]
         public void StartGame()
         {
@@ -91,11 +91,21 @@ namespace Core
         private void DrawStartingCards()
         {
             Debug.Log("[GameManager] Başlangıç kartları çekiliyor...");
+            if (GameEvents.OnStartingCardsRequested == null)
+            {
+                Debug.LogError("[GameManager] Kart sistemi olaya abone değil!");
+                return;
+            }
+
+            GameEvents.OnCardsDrawing?.Invoke(0);
+            GameEvents.OnStartingCardsRequested.Invoke();
             Invoke(nameof(OnCardsDrawn), 0.5f);
         }
 
         private void OnCardsDrawn()
         {
+            // Event tetikle: Kart çekme tamamlandı
+            GameEvents.OnCardsDrawn?.Invoke(0, 10);
             ChangeState(GameState.Mulligan);
         }
 
@@ -104,6 +114,9 @@ namespace Core
             Debug.Log("[GameManager] Mulligan aşaması başladı");
             playerMulliganReady[0] = 0;
             playerMulliganReady[1] = 0;
+            // UI burada cardSystem.GetHand(oyuncu) ile el kartlarını gösterir,
+            // cardSystem.Mulligan(oyuncu, instanceId) ile değiştirir,
+            // cardSystem.FinishMulligan(oyuncu) ile bitirir.
         }
 
         private void OnMulliganCompleted(int playerId)

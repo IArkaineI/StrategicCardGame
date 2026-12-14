@@ -6,13 +6,11 @@
 //   2. Bu script'i ekle. Inspector'da Starter Deck = Assets/ScriptableObjects/Decks/StarterDeck,
 //      Game Config = Core'un GameConfig asset'i.
 //
-// Core'un çağıracağı yerler:
-//   GameManager.DrawStartingCards()  → cardSystem.SetupMatch();
-//   Mulligan ekranında kart değiştir → cardSystem.Mulligan(oyuncu, instanceId);
-//   Mulligan ekranında "Hazırım"     → cardSystem.FinishMulligan(oyuncu);  (OnMulliganCompleted'ı tetikler)
-//   GameEngine.ResolveDrawCard()     → cardSystem.Draw(oyuncu, cardData.abilityValue);
-//   Kart verisi gerekiyorsa          → cardSystem.GetCardData(cardId)
-// Kart sahaya konunca (OnCardPlayedToBoard) elden otomatik çıkarılır.
+// Core bu sınıfı doğrudan çağırmaz (Core.asmdef yüzünden göremez), GameEvents üzerinden haber verir:
+//   GameEvents.OnStartingCardsRequested → SetupMatch()
+//   GameEvents.OnDrawRequested          → Draw(oyuncu, adet), ardından OnCardsDrawn
+//   GameEvents.OnCardPlayedToBoard      → kart elden çıkarılır
+// Mulligan ekranı: Mulligan(oyuncu, instanceId) ve FinishMulligan(oyuncu) (OnMulliganCompleted'ı tetikler)
 
 using System;
 using System.Collections.Generic;
@@ -50,8 +48,19 @@ namespace StrategicCardGame.Cards
             _database = CardDatabase.FromDeck(starterDeck);
         }
 
-        private void OnEnable() => GameEvents.OnCardPlayedToBoard += HandleCardPlayed;
-        private void OnDisable() => GameEvents.OnCardPlayedToBoard -= HandleCardPlayed;
+        private void OnEnable()
+        {
+            GameEvents.OnCardPlayedToBoard += HandleCardPlayed;
+            GameEvents.OnStartingCardsRequested += SetupMatch;
+            GameEvents.OnDrawRequested += HandleDrawRequested;
+        }
+
+        private void OnDisable()
+        {
+            GameEvents.OnCardPlayedToBoard -= HandleCardPlayed;
+            GameEvents.OnStartingCardsRequested -= SetupMatch;
+            GameEvents.OnDrawRequested -= HandleDrawRequested;
+        }
 
         public CardData GetCardData(string cardId) => _database?.Get(cardId);
 
@@ -92,6 +101,13 @@ namespace StrategicCardGame.Cards
         public int Draw(int playerId, int count) => DeckManager.Draw(_players[playerId], count);
 
         public bool IsHandEmpty(int playerId) => HandManager.IsEmpty(_players[playerId]);
+
+        private void HandleDrawRequested(int playerId, int count)
+        {
+            int drawn = Draw(playerId, count);
+            GameEvents.OnCardsDrawn?.Invoke(playerId, drawn);
+            Debug.Log($"[CardSystem] Oyuncu {playerId + 1} {drawn} kart çekti.");
+        }
 
         private void HandleCardPlayed(CardInstance card, int playerId)
         {

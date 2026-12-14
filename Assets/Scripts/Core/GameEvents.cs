@@ -43,6 +43,18 @@ namespace Core
         // Hedef seçimi gerektiğinde
         public static Action<CardInstance, TargetType> OnTargetSelectionRequired;
 
+        // Kart çekme başladığında
+        public static Action<int> OnCardsDrawing;
+
+        // Kart çekme tamamlandığında (playerId, drawnCount)
+        public static Action<int, int> OnCardsDrawn;
+
+        // Core, kart sisteminden kart çekmesini ister (playerId, count)
+        public static Action<int, int> OnDrawRequested;
+
+        // Core, başlangıç ellerinin dağıtılmasını ister
+        public static Action OnStartingCardsRequested;
+
         /// <summary>
         /// Event'leri temizle (sahne değişimlerinde çağrılmalı)
         /// </summary>
@@ -60,6 +72,10 @@ namespace Core
             OnGameEnded = null;
             OnAbilityNeedsResolution = null;
             OnTargetSelectionRequired = null;
+            OnCardsDrawing = null;
+            OnCardsDrawn = null;
+            OnDrawRequested = null;
+            OnStartingCardsRequested = null;
         }
     }
 }
