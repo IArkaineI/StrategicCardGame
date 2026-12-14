@@ -9,14 +9,14 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c7783accd2967f98381f84f0c3f80600, type: 3}
+  m_Script: {fileID: 11500000, guid: 24b31ad6b375245cc90e9165e8e2148a, type: 3}
   m_Name: nyx
-  m_EditorClassIdentifier: Assembly-CSharp::StrategicCardGame.Shared.CardData
-  CardId: nyx
-  CardName: Nyx
-  Description: "\xD6zel yetene\u011Fi yok."
-  Artwork: {fileID: 0}
-  BasePower: 4
-  Ability: 0
-  AbilityValue: 0
-  Target: 0
+  m_EditorClassIdentifier: Assembly-CSharp::Core.CardData
+  cardId: nyx
+  cardName: Nyx
+  description: "\xD6zel yetene\u011Fi yok."
+  artwork: {fileID: 0}
+  basePower: 4
+  abilityType: 0
+  abilityValue: 0
+  targetType: 0
