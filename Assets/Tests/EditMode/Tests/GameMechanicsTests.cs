@@ -118,6 +118,110 @@ namespace Tests.EditMode.Tests
             Object.DestroyImmediate(go);
         }
 
+        [Test]
+        public void TurnManager_EndTurn_SkipsPassedPlayer()
+        {
+            var go = new GameObject("Test");
+            var tm = go.AddComponent<TurnManager>();
+            ForceAwake(tm);
+            tm.SetFirstPlayer(0);
+            tm.StartTurn();
+            tm.Pass(0);
+            tm.EndTurn(); // sıra 1. indeksli oyuncuya geçer
+            tm.EndTurn(); // rakip pas geçtiği için sıra onda kalır
+            Assert.AreEqual(1, tm.CurrentPlayerId);
+            Object.DestroyImmediate(go);
+        }
+
+        // ========== Kural Testleri ==========
+
+        private static void SetField(object target, string name, object value)
+        {
+            target.GetType().GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)
+                .SetValue(target, value);
+        }
+
+        // Playing durumunda, sırası 0. oyuncuda olan bir GameEngine kurar
+        private GameEngine CreateEngine(GameObject go, out TurnManager tm)
+        {
+            var gm = go.AddComponent<GameManager>();
+            var engine = go.AddComponent<GameEngine>();
+            tm = go.AddComponent<TurnManager>();
+            ForceAwake(tm);
+            tm.SetFirstPlayer(0);
+            tm.StartTurn();
+
+            SetField(gm, "currentState", GameState.Playing);
+            SetField(engine, "gameManager", gm);
+            SetField(engine, "turnManager", tm);
+            return engine;
+        }
+
+        private static CardInstance CardInHand()
+        {
+            var card = new CardInstance("test", 5);
+            card.ChangeZone(CardZone.Hand);
+            return card;
+        }
+
+        [Test]
+        public void GameEngine_TryPlayCard_OutOfTurn_IsRejected()
+        {
+            var go = new GameObject("Test");
+            var engine = CreateEngine(go, out _);
+            var card = CardInHand();
+
+            Assert.IsFalse(engine.TryPlayCard(card, 1));
+            Assert.AreEqual(CardZone.Hand, card.currentZone);
+            Object.DestroyImmediate(go);
+        }
+
+        [Test]
+        public void GameEngine_TryPlayCard_SecondCardSameTurn_IsRejected()
+        {
+            var go = new GameObject("Test");
+            var engine = CreateEngine(go, out var tm);
+            tm.OnCardPlayed();
+
+            Assert.IsFalse(engine.TryPlayCard(CardInHand(), 0));
+            Object.DestroyImmediate(go);
+        }
+
+        [Test]
+        public void GameEngine_TryPlayCard_AfterPass_IsRejected()
+        {
+            var go = new GameObject("Test");
+            var engine = CreateEngine(go, out var tm);
+            tm.Pass(0);
+
+            Assert.IsFalse(engine.TryPlayCard(CardInHand(), 0));
+            Object.DestroyImmediate(go);
+        }
+
+        [Test]
+        public void PlayerState_ReflectsManagers()
+        {
+            var go = new GameObject("Test");
+            var tm = go.AddComponent<TurnManager>();
+            var bm = go.AddComponent<BoardManager>();
+            var sm = go.AddComponent<ScoreManager>();
+            ForceAwake(tm);
+            ForceAwake(bm);
+            ForceAwake(sm);
+            SetField(sm, "boardManager", bm);
+
+            tm.SetFirstPlayer(0);
+            bm.PlayCard(new CardInstance("c1", 7), 0);
+            sm.RecalculateScores();
+            var state = new PlayerState(0, tm, sm, bm);
+
+            Assert.AreEqual(7, state.Score);
+            Assert.AreEqual(1, state.BoardCardCount);
+            Assert.IsTrue(state.IsMyTurn);
+            Assert.IsFalse(state.HasPassed);
+            Object.DestroyImmediate(go);
+        }
+
         // ========== BoardManager Tests ==========
 
         [Test]

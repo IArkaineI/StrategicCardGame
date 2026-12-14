@@ -48,12 +48,13 @@ public class GameDebugPanel : MonoBehaviour
         GUILayout.BeginArea(new Rect(20, 20, 500, 680));
         GUILayout.Label($"Durum: {gameManager.CurrentState}  Puan: {score1} - {score2}  {result}");
 
-        if (gameManager.CurrentState == GameState.Playing)
+        GameState state = gameManager.CurrentState;
+        if (state == GameState.Playing || state == GameState.ResolvingAbility)
         {
             int player = turnManager.CurrentPlayerId;
             GUILayout.Label($"Sıra: Oyuncu {player + 1}");
 
-            if (sourceCard != null) DrawTargets(player);
+            if (state == GameState.ResolvingAbility) DrawTargets(player);
             else DrawHand(player);
         }
 
@@ -78,18 +79,14 @@ public class GameDebugPanel : MonoBehaviour
         foreach (var target in new List<CardInstance>(boardManager.GetPlayerCards(owner)))
         {
             if (target == sourceCard) continue;
-            if (GUILayout.Button(Describe(target)))
-            {
-                sourceCard = null;
-                gameEngine.OnTargetSelected(target);
-            }
+            if (GUILayout.Button(Describe(target))) gameEngine.OnTargetSelected(player, target);
         }
     }
 
     private string Describe(CardInstance card)
     {
         var data = cardSystem.GetCardData(card.cardId);
-        string name = data != null ? data.cardName : card.cardId;
-        return $"{name} ({card.currentPower})";
+        string cardName = data != null ? data.cardName : card.cardId;
+        return $"{cardName} ({card.currentPower})";
     }
 }

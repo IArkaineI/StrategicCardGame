@@ -65,13 +65,7 @@ namespace Core
             turnManager.Pass(playerId);
             Debug.Log($"[GameEngine] Oyuncu {playerId + 1} pas geçti");
 
-            if (turnManager.BothPlayersPassed())
-            {
-                gameManager.EndGameNow();
-                return true;
-            }
-
-            turnManager.EndTurn();
+            EndTurnSafely();
             return true;
         }
 
@@ -160,18 +154,24 @@ namespace Core
             pendingAbilityCard = card;
             pendingAbilityData = cardData;
             waitingForTarget = true;
+            gameManager.BeginAbilityResolution();
             GameEvents.OnTargetSelectionRequired?.Invoke(card, cardData.targetType);
         }
 
-        public void OnTargetSelected(CardInstance target)
+        public bool OnTargetSelected(int playerId, CardInstance target)
         {
             if (!waitingForTarget || pendingAbilityCard == null || pendingAbilityData == null)
             {
                 Debug.LogWarning("[GameEngine] Hedef seçimi beklenmiyor");
-                return;
+                return false;
             }
 
-            int playerId = turnManager.CurrentPlayerId;
+            if (playerId != turnManager.CurrentPlayerId || target == null)
+            {
+                Debug.LogWarning("[GameEngine] Geçersiz hedef seçimi isteği");
+                return false;
+            }
+
             int enemyId = (playerId == 0) ? 1 : 0;
 
             switch (pendingAbilityData.abilityType)
@@ -180,7 +180,7 @@ namespace Core
                     if (!boardManager.GetPlayerCards(enemyId).Contains(target))
                     {
                         Debug.LogWarning("[GameEngine] Geçersiz hedef");
-                        return;
+                        return false;
                     }
                     target.ModifyPower(-pendingAbilityData.abilityValue);
                     GameEvents.OnCardPowerChanged?.Invoke(target, target.currentPower);
@@ -195,7 +195,7 @@ namespace Core
                     if (target == pendingAbilityCard || !boardManager.GetPlayerCards(playerId).Contains(target))
                     {
                         Debug.LogWarning("[GameEngine] Geçersiz hedef");
-                        return;
+                        return false;
                     }
                     target.ModifyPower(pendingAbilityData.abilityValue);
                     GameEvents.OnCardPowerChanged?.Invoke(target, target.currentPower);
@@ -206,7 +206,9 @@ namespace Core
             waitingForTarget = false;
             pendingAbilityCard = null;
             pendingAbilityData = null;
+            gameManager.EndAbilityResolution();
             EndTurnSafely();
+            return true;
         }
 
         private void ResolveAreaDamage(CardInstance card, CardData cardData, int playerId)
@@ -255,18 +257,28 @@ namespace Core
 
         private void EndTurnSafely()
         {
-            if (gameManager.CurrentState == GameState.Playing)
-            {
-                turnManager.EndTurn();
-                CheckGameOver();
-            }
-        }
+            if (gameManager.CurrentState != GameState.Playing) return;
 
-        private void CheckGameOver()
-        {
+            AutoPassEmptyHands();
+
             if (turnManager.BothPlayersPassed())
             {
                 gameManager.EndGameNow();
+                return;
+            }
+
+            turnManager.EndTurn();
+        }
+
+        // Elinde kart kalmayan oyuncu otomatik pas geçer
+        private void AutoPassEmptyHands()
+        {
+            for (int id = 0; id < 2; id++)
+            {
+                if (!turnManager.HasPassed(id) && GameEvents.IsHandEmpty?.Invoke(id) == true)
+                {
+                    turnManager.Pass(id);
+                }
             }
         }
 

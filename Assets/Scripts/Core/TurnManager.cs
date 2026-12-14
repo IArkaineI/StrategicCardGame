@@ -50,8 +50,15 @@ namespace Core
 
         public void EndTurn()
         {
-            currentPlayerId = (currentPlayerId == 0) ? 1 : 0;
-            Debug.Log($"[TurnManager] Sıra değişti - Oyuncu {currentPlayerId + 1}'ın sırası");
+            int opponentId = (currentPlayerId == 0) ? 1 : 0;
+
+            // Rakip pas geçtiyse sıra aynı oyuncuda kalır
+            if (!hasPassed[opponentId])
+            {
+                currentPlayerId = opponentId;
+            }
+
+            Debug.Log($"[TurnManager] Sıradaki oyuncu: {currentPlayerId + 1}");
             StartTurn();
         }
 
