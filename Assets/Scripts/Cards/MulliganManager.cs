@@ -1,33 +1,29 @@
 // Dosya: Assets/Scripts/Cards/MulliganManager.cs
-// Mulligan (kart değiştirme) kuralları — GAME_RULES.md:
-// - Değiştirilen kart geçici alana (MulliganBuffer) gider, desteden yeni kart çekilir.
-// - Aynı instance mulligan bitene kadar tekrar çekilemez (çünkü destede değil, geçici alanda).
-// - Yeni çekilen kart da değiştirilebilir. Hazır olan oyuncu artık değiştiremez.
-// - Mulligan bitince geçici alandaki kartlar desteye döner ve deste karıştırılır.
+// Mulligan kuralları:
+// - Değiştirilen kart geçici alana gider, desteden yeni kart çekilir; el yine 10 kart kalır.
+// - Aynı kopya mulligan bitene kadar tekrar çekilemez (destede değil, geçici alanda).
+// - Mulligan'ı bitiren oyuncu artık değiştiremez.
+// - Bitince geçici alandaki kartlar desteye döner ve deste karıştırılır.
 
 using System;
-using StrategicCardGame.Shared;
+using Core;
 
 namespace StrategicCardGame.Cards
 {
     public static class MulliganManager
     {
-        /// <summary>
-        /// Elden bir kartı değiştirir. Başarılıysa true.
-        /// Hak yoksa, oyuncu hazırsa, kart elde değilse veya destede kart kalmadıysa hiçbir şey değişmez ve false döner.
-        /// </summary>
-        public static bool TrySwap(PlayerState player, string instanceId)
+        public static bool TrySwap(PlayerCards player, string instanceId)
         {
             if (player == null) throw new ArgumentNullException(nameof(player));
-            if (player.IsReady) return false;
+            if (player.IsMulliganDone) return false;
             if (player.MulligansRemaining <= 0) return false;
-            if (player.Deck.Count == 0) return false;   // yerine çekilecek kart yoksa el 10'un altına düşmesin
+            if (player.Deck.Count == 0) return false;
 
-            var card = HandManager.FindInHand(player, instanceId);
+            var card = player.FindInHand(instanceId);
             if (card == null) return false;
 
             player.Hand.Remove(card);
-            card.Zone = CardZone.MulliganBuffer;
+            card.ChangeZone(CardZone.Deck);   // Core'da ayrı bir "geçici alan" bölgesi yok
             player.MulliganBuffer.Add(card);
 
             DeckManager.Draw(player, 1);
@@ -35,18 +31,17 @@ namespace StrategicCardGame.Cards
             return true;
         }
 
-        /// <summary>Geçici alandaki kartları desteye geri koyar, desteyi karıştırır ve oyuncuyu hazır yapar.</summary>
-        public static void Finish(PlayerState player, Random rng, CardDatabase database)
+        public static void Finish(PlayerCards player, Random rng)
         {
             if (player == null) throw new ArgumentNullException(nameof(player));
-            if (player.IsReady) return;
+            if (player.IsMulliganDone) return;
 
             foreach (var card in player.MulliganBuffer)
-                DeckManager.ReturnToDeck(player, card, database);
+                DeckManager.ReturnToDeck(player, card);
             player.MulliganBuffer.Clear();
 
             DeckManager.Shuffle(player.Deck, rng);
-            player.IsReady = true;
+            player.IsMulliganDone = true;
         }
     }
 }

@@ -1,50 +1,33 @@
 // Dosya: Assets/Scripts/Cards/DeckManager.cs
-// Deste kurma, karıştırma ve kart çekme. Durumu kendisi tutmaz; Core'un verdiği PlayerState'i değiştirir.
+// Deste kurma, karıştırma ve kart çekme. Durumu kendisi tutmaz; verilen PlayerCards'ı değiştirir.
 
 using System;
 using System.Collections.Generic;
-using StrategicCardGame.Shared;
+using Core;
 
 namespace StrategicCardGame.Cards
 {
     public static class DeckManager
     {
-        /// <summary>
-        /// DeckDefinition'a göre oyuncunun destesini sıfırdan kurar (kart instance'larını oluşturur).
-        /// Oyuncunun deste, el, saha, mezarlık ve mulligan alanları temizlenir.
-        /// </summary>
-        public static void BuildDeck(PlayerState player, DeckDefinition definition)
+        /// <summary>Desteye göre oyuncunun destesini sıfırdan kurar. Deste, el ve mulligan alanı temizlenir.</summary>
+        public static void BuildDeck(PlayerCards player, CardDeck deck)
         {
             if (player == null) throw new ArgumentNullException(nameof(player));
-            if (definition == null) throw new ArgumentNullException(nameof(definition));
+            if (deck == null) throw new ArgumentNullException(nameof(deck));
 
             player.Deck.Clear();
             player.Hand.Clear();
-            player.Board.Clear();
-            player.Graveyard.Clear();
             player.MulliganBuffer.Clear();
 
-            int serial = 0;
-            foreach (var entry in definition.Entries)
+            foreach (var entry in deck.entries)
             {
-                if (entry == null || entry.Card == null) continue;
-                for (int i = 0; i < entry.Count; i++)
-                {
-                    serial++;
-                    player.Deck.Add(new CardInstance
-                    {
-                        // Örnek: "p0-archer-07". Oyuncu numarası içinde olduğu için iki oyuncu arasında çakışmaz.
-                        InstanceId = $"p{player.PlayerId}-{entry.Card.CardId}-{serial:00}",
-                        CardId = entry.Card.CardId,
-                        OwnerId = player.PlayerId,
-                        CurrentPower = entry.Card.BasePower,
-                        Zone = CardZone.Deck
-                    });
-                }
+                if (entry == null || entry.card == null) continue;
+                for (int i = 0; i < entry.count; i++)
+                    player.Deck.Add(new CardInstance(entry.card.cardId, entry.card.basePower)); // zone: Deck
             }
         }
 
-        /// <summary>Fisher-Yates karıştırma. Rastgelelik dışarıdan (host'tan) verilir.</summary>
+        /// <summary>Fisher-Yates karıştırma.</summary>
         public static void Shuffle(List<CardInstance> cards, Random rng)
         {
             if (cards == null) throw new ArgumentNullException(nameof(cards));
@@ -60,10 +43,10 @@ namespace StrategicCardGame.Cards
         }
 
         /// <summary>
-        /// Destenin üstünden (0. indeks) en fazla count kart çekip ele koyar.
-        /// Deste yetmezse çekebildiği kadar çeker; boş destede hiçbir şey yapmaz. Çekilen kart sayısını döndürür.
+        /// Destenin üstünden en fazla count kart çekip ele koyar. Boş destede hiçbir şey yapmaz.
+        /// Her çekilen kart için Core'daki GameEvents.OnCardDrawn tetiklenir. Çekilen kart sayısını döndürür.
         /// </summary>
-        public static int Draw(PlayerState player, int count)
+        public static int Draw(PlayerCards player, int count)
         {
             if (player == null) throw new ArgumentNullException(nameof(player));
             int drawn = 0;
@@ -71,22 +54,20 @@ namespace StrategicCardGame.Cards
             {
                 var card = player.Deck[0];
                 player.Deck.RemoveAt(0);
-                card.Zone = CardZone.Hand;
+                card.ChangeZone(CardZone.Hand);
                 player.Hand.Add(card);
                 drawn++;
+                GameEvents.OnCardDrawn?.Invoke(card);
             }
             return drawn;
         }
 
-        /// <summary>Kartı destenin altına geri koyar (karıştırmaz) ve gücünü sıfırlar.</summary>
-        public static void ReturnToDeck(PlayerState player, CardInstance card, CardDatabase database)
+        /// <summary>Kartı destenin altına geri koyar (karıştırmaz).</summary>
+        public static void ReturnToDeck(PlayerCards player, CardInstance card)
         {
             if (player == null) throw new ArgumentNullException(nameof(player));
             if (card == null) throw new ArgumentNullException(nameof(card));
-
-            var data = database?.Get(card.CardId);
-            if (data != null) card.CurrentPower = data.BasePower;
-            card.Zone = CardZone.Deck;
+            card.ChangeZone(CardZone.Deck);
             player.Deck.Add(card);
         }
     }
