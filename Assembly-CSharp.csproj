@@ -49,33 +49,22 @@
   <ItemGroup>
     <Compile Include="Assets/Scripts/Cards/AbilityResolver.cs" />
     <Compile Include="Assets/Scripts/Shared/Interfaces/IGameEngine.cs" />
-    <Compile Include="Assets/Scripts/Core/TurnManager.cs" />
-    <Compile Include="Assets/Scripts/Core/BoardManager.cs" />
     <Compile Include="Assets/Scripts/Shared/Interfaces/ICommandGateway.cs" />
     <Compile Include="Assets/Scripts/Shared/Models/CardData.cs" />
     <Compile Include="Assets/Scripts/Cards/StarterDeckData.cs" />
-    <Compile Include="Assets/Scripts/Core/CardData.cs" />
     <Compile Include="Assets/Scripts/Shared/Interfaces/ICardSystem.cs" />
     <Compile Include="Assets/Scripts/Shared/Models/GameCommand.cs" />
     <Compile Include="Assets/Scripts/Cards/HandManager.cs" />
     <Compile Include="Assets/Scripts/Shared/Enums/GameEnums.cs" />
-    <Compile Include="Assets/Scripts/Core/ScoreManager.cs" />
-    <Compile Include="Assets/Scripts/Core/CardInstance.cs" />
-    <Compile Include="Assets/Scripts/Core/GameEngine.cs" />
-    <Compile Include="Assets/Scripts/Core/GameEvents.cs" />
     <Compile Include="Assets/Scripts/Shared/Config/DeckDefinition.cs" />
     <Compile Include="Assets/Scripts/Cards/CardSystem.cs" />
     <Compile Include="Assets/Scripts/Shared/Models/PlayerView.cs" />
     <Compile Include="Assets/Scripts/Cards/CardDatabase.cs" />
-    <Compile Include="Assets/Scripts/Core/WinConditionManager.cs" />
     <Compile Include="Assets/Scripts/Shared/Models/MatchState.cs" />
     <Compile Include="Assets/Scripts/Shared/Config/GameConfig.cs" />
     <Compile Include="Assets/Scripts/Shared/Models/CardInstance.cs" />
-    <Compile Include="Assets/Scripts/Core/GameManager.cs" />
-    <Compile Include="Assets/Scripts/Core/GameConfig.cs" />
     <Compile Include="Assets/Scripts/Cards/MulliganManager.cs" />
     <Compile Include="Assets/Scripts/Cards/DeckManager.cs" />
-    <Compile Include="Assets/Scripts/Core/Enums.cs" />
     <Reference Include="UnityEngine">
       <HintPath>/home/arkaine/Unity/Hub/Editor/6000.3.29f1/Editor/Data/Managed/UnityEngine/UnityEngine.dll</HintPath>
     </Reference>
@@ -1068,6 +1057,14 @@
     </Reference>
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="Core.csproj">
+      <Project>{22c504ea-91dc-103f-74ab-3ceb06ee35ea}</Project>
+      <Name>Core</Name>
+    </ProjectReference>
+    <ProjectReference Include="Tests.csproj">
+      <Project>{81502f35-ebfa-dc21-e35e-d383ca53b45e}</Project>
+      <Name>Tests</Name>
+    </ProjectReference>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>
