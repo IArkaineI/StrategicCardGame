@@ -1,135 +1,102 @@
 // Dosya: Assets/Scripts/Cards/AbilityResolver.cs
-// Kart yeteneklerini uygular. Kart sahaya konduktan SONRA Core tarafından çağrılır.
-// Kurallar (GAME_RULES.md):
-// - Yetenek bir kez, oynandığında çalışır.
-// - Hasar ve güçlendirme yalnızca sahadaki kartlara uygulanır.
-// - Hedef geçersizse veya yoksa yetenek etkisiz kalır (hata yok).
-// - Gücü 0 veya altına düşen kart mezarlığa gider.
-// - Alan güçlendirmesi oynanan kartın kendisini hariç tutar.
-// - Boş desteden çekme etkisizdir.
+// Kart yeteneklerini uygular (Core modelleriyle). Kart sahaya konduktan SONRA çağrılır.
+// Sahalar (board) Core'daki BoardManager'da tutulduğu için listeler dışarıdan verilir.
+// - Hasar/güçlendirme yalnızca sahadaki kartlara. Geçersiz hedefte etkisiz.
+// - Gücü 0'a düşen kart için destroyCard çağrılır (Core'da: boardManager.DestroyCard).
+// - Alan güçlendirmesi oynanan kartın kendisini hariç tutar. Boş desteden çekme etkisiz.
 
+using System;
 using System.Collections.Generic;
-using StrategicCardGame.Shared;
+using Core;
 
 namespace StrategicCardGame.Cards
 {
     public static class AbilityResolver
     {
-        /// <summary>Bu kartın yeteneği oyuncunun bir hedef seçmesini gerektiriyor mu?</summary>
-        public static bool RequiresTarget(CardData data)
-        {
-            if (data == null) return false;
-            return data.Target == TargetType.EnemyCard || data.Target == TargetType.FriendlyCard;
-        }
+        public static bool RequiresTarget(CardData data) =>
+            data != null && (data.targetType == TargetType.EnemyCard || data.targetType == TargetType.FriendlyCard);
 
-        /// <summary>
-        /// Oynanan kart için seçilebilecek hedefler. UI vurgulama için, Core doğrulama için kullanabilir.
-        /// Hedef gerektirmeyen kartlarda boş liste döner.
-        /// </summary>
-        public static List<CardInstance> GetValidTargets(MatchState state, CardInstance playedCard, CardData data)
+        /// <summary>Hedef seçilebilecek kartlar. Hedef gerekmiyorsa boş liste.</summary>
+        public static List<CardInstance> GetValidTargets(CardData data, CardInstance playedCard,
+                                                         IList<CardInstance> ownBoard, IList<CardInstance> enemyBoard)
         {
             var result = new List<CardInstance>();
-            if (state == null || playedCard == null || data == null) return result;
+            if (data == null) return result;
 
-            var owner = GetPlayer(state, playedCard.OwnerId);
-            var opponent = GetPlayer(state, 1 - playedCard.OwnerId);
-            if (owner == null || opponent == null) return result;
-
-            if (data.Target == TargetType.EnemyCard)
-            {
-                result.AddRange(opponent.Board);
-            }
-            else if (data.Target == TargetType.FriendlyCard)
-            {
-                foreach (var card in owner.Board)
-                    if (card != playedCard) result.Add(card);   // "seçilen DİĞER dost kart"
-            }
+            if (data.targetType == TargetType.EnemyCard && enemyBoard != null)
+                result.AddRange(enemyBoard);
+            else if (data.targetType == TargetType.FriendlyCard && ownBoard != null)
+                foreach (var c in ownBoard) if (c != playedCard) result.Add(c);   // "diğer" dost kart
             return result;
         }
 
-        public static bool IsValidTarget(MatchState state, CardInstance playedCard, CardData data, string targetInstanceId)
+        /// <summary>
+        /// Yeteneği uygular.
+        /// owner: kart çekme için oynayan oyuncunun destesi/eli.
+        /// destroyCard: gücü 0'a düşen kart için çağrılır; null ise kart listeden çıkarılıp card.Destroy() yapılır.
+        /// </summary>
+        public static void Resolve(CardData data, CardInstance playedCard, string targetInstanceId,
+                                   List<CardInstance> ownBoard, List<CardInstance> enemyBoard,
+                                   PlayerCards owner, Action<CardInstance> destroyCard = null)
         {
-            if (string.IsNullOrEmpty(targetInstanceId)) return false;
-            foreach (var card in GetValidTargets(state, playedCard, data))
-                if (card.InstanceId == targetInstanceId) return true;
-            return false;
-        }
+            if (data == null || playedCard == null) return;
+            int value = data.abilityValue;
 
-        /// <summary>Yeteneği uygular. Geçersiz veya eksik hedefte hiçbir şey yapmaz.</summary>
-        public static void Resolve(MatchState state, CardInstance playedCard, CardData data, string targetInstanceId)
-        {
-            if (state == null || playedCard == null || data == null) return;
-            if (playedCard.Zone != CardZone.Board) return;   // sözleşme: kart önce sahaya konur
-
-            var owner = GetPlayer(state, playedCard.OwnerId);
-            var opponent = GetPlayer(state, 1 - playedCard.OwnerId);
-            if (owner == null || opponent == null) return;
-
-            int value = data.AbilityValue;
-
-            switch (data.Ability)
+            switch (data.abilityType)
             {
                 case AbilityType.Damage:
                 {
-                    var target = FindValidTarget(state, playedCard, data, targetInstanceId);
-                    if (target != null) Damage(opponent, target, value);
+                    var target = FindTarget(data, playedCard, targetInstanceId, ownBoard, enemyBoard);
+                    if (target != null) Damage(target, value, enemyBoard, destroyCard);
                     break;
                 }
                 case AbilityType.Boost:
                 {
-                    var target = FindValidTarget(state, playedCard, data, targetInstanceId);
-                    if (target != null) target.CurrentPower += value;
+                    var target = FindTarget(data, playedCard, targetInstanceId, ownBoard, enemyBoard);
+                    if (target != null) Boost(target, value);
                     break;
                 }
                 case AbilityType.AreaDamage:
-                {
-                    // Liste değişeceği için kopyası üzerinde dönülür
-                    foreach (var card in opponent.Board.ToArray())
-                        Damage(opponent, card, value);
+                    if (enemyBoard != null)
+                        foreach (var c in enemyBoard.ToArray()) Damage(c, value, enemyBoard, destroyCard);
                     break;
-                }
                 case AbilityType.AreaBoost:
-                {
-                    foreach (var card in owner.Board)
-                        if (card != playedCard) card.CurrentPower += value;
+                    if (ownBoard != null)
+                        foreach (var c in ownBoard) if (c != playedCard) Boost(c, value);
                     break;
-                }
                 case AbilityType.DrawCard:
-                {
-                    DeckManager.Draw(owner, value);
-                    break;
-                }
-                case AbilityType.None:
-                default:
+                    if (owner != null) DeckManager.Draw(owner, value);
                     break;
             }
         }
 
-        // ---------- yardımcılar ----------
-
-        private static CardInstance FindValidTarget(MatchState state, CardInstance playedCard, CardData data, string targetInstanceId)
+        private static CardInstance FindTarget(CardData data, CardInstance playedCard, string targetInstanceId,
+                                               IList<CardInstance> ownBoard, IList<CardInstance> enemyBoard)
         {
             if (string.IsNullOrEmpty(targetInstanceId)) return null;
-            foreach (var card in GetValidTargets(state, playedCard, data))
-                if (card.InstanceId == targetInstanceId) return card;
+            foreach (var c in GetValidTargets(data, playedCard, ownBoard, enemyBoard))
+                if (c.instanceId == targetInstanceId) return c;
             return null;
         }
 
-        private static void Damage(PlayerState boardOwner, CardInstance target, int amount)
+        private static void Damage(CardInstance target, int amount, List<CardInstance> board, Action<CardInstance> destroyCard)
         {
-            target.CurrentPower -= amount;
-            if (target.CurrentPower <= 0)
+            target.ModifyPower(-amount);
+            GameEvents.OnCardPowerChanged?.Invoke(target, target.currentPower);
+            if (target.currentPower > 0) return;
+
+            if (destroyCard != null) destroyCard(target);
+            else
             {
-                boardOwner.Board.Remove(target);
-                target.Zone = CardZone.Graveyard;
-                boardOwner.Graveyard.Add(target);
+                board?.Remove(target);
+                target.Destroy();
             }
         }
 
-        private static PlayerState GetPlayer(MatchState state, int playerId)
+        private static void Boost(CardInstance target, int amount)
         {
-            if (playerId < 0 || playerId >= state.Players.Length) return null;
-            return state.Players[playerId];
+            target.ModifyPower(amount);
+            GameEvents.OnCardPowerChanged?.Invoke(target, target.currentPower);
         }
     }
 }

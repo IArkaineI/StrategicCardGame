@@ -9,14 +9,14 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c7783accd2967f98381f84f0c3f80600, type: 3}
+  m_Script: {fileID: 11500000, guid: 24b31ad6b375245cc90e9165e8e2148a, type: 3}
   m_Name: orpheus
-  m_EditorClassIdentifier: Assembly-CSharp::StrategicCardGame.Shared.CardData
-  CardId: orpheus
-  CardName: Orpheus
-  Description: "Se\xE7ilen di\u011Fer dost karta 3 g\xFC\xE7 ekler."
-  Artwork: {fileID: 0}
-  BasePower: 3
-  Ability: 2
-  AbilityValue: 3
-  Target: 1
+  m_EditorClassIdentifier: Assembly-CSharp::Core.CardData
+  cardId: orpheus
+  cardName: Orpheus
+  description: "Se\xE7ilen di\u011Fer dost karta 3 g\xFC\xE7 ekler."
+  artwork: {fileID: 0}
+  basePower: 3
+  abilityType: 2
+  abilityValue: 3
+  targetType: 1
