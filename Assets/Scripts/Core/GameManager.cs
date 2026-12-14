@@ -23,6 +23,12 @@ namespace Core
             playerMulliganReady = new int[2] { 0, 0 };
         }
 
+        private void Start()
+        {
+            // Test için otomatik başlat
+            StartGame();
+        }
+        
         private void OnEnable()
         {
             GameEvents.OnMulliganCompleted += OnMulliganCompleted;
@@ -32,7 +38,8 @@ namespace Core
         {
             GameEvents.OnMulliganCompleted -= OnMulliganCompleted;
         }
-
+        
+        [ContextMenu("Start Game")]
         public void StartGame()
         {
             ChangeState(GameState.InitializingGame);
