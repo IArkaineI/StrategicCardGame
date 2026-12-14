@@ -41,6 +41,9 @@ namespace Core
 
         public bool TryPass(int playerId)
         {
+            // Hedef seçimi bitmeden pas geçilemez
+            if (waitingForTarget) return false;
+
             if (gameManager.CurrentState != GameState.Playing)
             {
                 Debug.LogWarning("[GameEngine] Oyun Playing durumunda değil");
@@ -144,7 +147,8 @@ namespace Core
 
         private void ResolveSingleTargetAbility(CardInstance card, CardData cardData, int playerId)
         {
-            List<CardInstance> validTargets = GetValidTargets(cardData.targetType, playerId);
+            // Oynanan kartı hedef listesinden çıkar (Boost kendi kendini hedef alamaz)
+            List<CardInstance> validTargets = GetValidTargets(cardData.targetType, playerId, card);
 
             if (validTargets.Count == 0)
             {
@@ -188,7 +192,7 @@ namespace Core
                     break;
 
                 case AbilityType.Boost:
-                    if (!boardManager.GetPlayerCards(playerId).Contains(target))
+                    if (target == pendingAbilityCard || !boardManager.GetPlayerCards(playerId).Contains(target))
                     {
                         Debug.LogWarning("[GameEngine] Geçersiz hedef");
                         return;
@@ -243,7 +247,9 @@ namespace Core
 
         private void ResolveDrawCard(CardInstance card, CardData cardData, int playerId)
         {
-            Debug.Log("[GameEngine] Kart çekme yeteneği tetiklendi (DeckManager entegrasyonu bekleniyor)");
+            GameEvents.OnCardsDrawing?.Invoke(playerId);
+            // Kartı çeken taraf (CardSystem) bu olayı dinler
+            GameEvents.OnDrawRequested?.Invoke(playerId, cardData.abilityValue);
             EndTurnSafely();
         }
 
@@ -264,7 +270,7 @@ namespace Core
             }
         }
 
-        private List<CardInstance> GetValidTargets(TargetType targetType, int playerId)
+        private List<CardInstance> GetValidTargets(TargetType targetType, int playerId, CardInstance exclude = null)
         {
             List<CardInstance> targets = new List<CardInstance>();
             int enemyId = (playerId == 0) ? 1 : 0;
@@ -276,7 +282,8 @@ namespace Core
                     break;
 
                 case TargetType.FriendlyCard:
-                    targets.AddRange(boardManager.GetPlayerCards(playerId));
+                    foreach (var t in boardManager.GetPlayerCards(playerId))
+                        if (t != exclude) targets.Add(t);
                     break;
 
                 case TargetType.AllEnemyCards:
@@ -284,7 +291,8 @@ namespace Core
                     break;
 
                 case TargetType.AllFriendlyCards:
-                    targets.AddRange(boardManager.GetPlayerCards(playerId));
+                    foreach (var t in boardManager.GetPlayerCards(playerId))
+                        if (t != exclude) targets.Add(t);
                     break;
             }
 
