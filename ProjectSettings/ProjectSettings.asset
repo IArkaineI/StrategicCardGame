@@ -779,11 +779,11 @@ PlayerSettings:
   captureStartupLogs: {}
   activeInputHandler: 1
   windowsGamepadBackendHint: 0
-  cloudProjectId: 2a49479d-4bff-4b04-af34-d107f91aaf8a
+  cloudProjectId: 886c7c5b-5061-445e-af87-1cf7d15e2c6c
   framebufferDepthMemorylessMode: 0
   qualitySettingsNames: []
   projectName: StrategicCardGame
-  organizationId: azracoskun2006
+  organizationId: arkainealt
   cloudEnabled: 0
   legacyClampBlendShapeWeights: 0
   hmiLoadingImage: {fileID: 0}

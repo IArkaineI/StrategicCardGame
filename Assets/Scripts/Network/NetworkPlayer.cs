@@ -5,7 +5,6 @@ using UnityEngine;
 
 public class NetworkPlayer : NetworkBehaviour
 {
-    // Ağ üzerindeki oyuncu koltuk numarası (0 = Host, 1 = Client)
     public NetworkVariable<int> SeatPlayerId = new NetworkVariable<int>(
         -1,
         NetworkVariableReadPermission.Everyone,
@@ -27,7 +26,6 @@ public class NetworkPlayer : NetworkBehaviour
 
         SeatPlayerId.OnValueChanged += HandleSeatChanged;
 
-        // Koltuk atamasını oyuncu objesi hazır olunca sunucu yapar
         if (IsServer && NetworkGameManager.Instance != null)
         {
             NetworkGameManager.Instance.AssignSeat(OwnerClientId, this);
@@ -52,15 +50,13 @@ public class NetworkPlayer : NetworkBehaviour
         }
     }
 
-    /// <summary>
-    /// Sunucu (Host) tarafından çağrılır; sadece ilgili oyuncunun bilgisayarına (Owner)
-    /// kendi gizli kartlarını içeren PlayerView paketini gönderir.
-    /// </summary>
     public void SendPrivateViewToOwner(PlayerView view)
     {
         if (!IsServer) return;
 
         string json = JsonUtility.ToJson(view);
+        Debug.Log($"[NetworkPlayer] View gönderiliyor -> ClientId: {OwnerClientId}, uzunluk: {json?.Length}");
+
         ClientRpcParams rpcParams = new ClientRpcParams
         {
             Send = new ClientRpcSendParams
@@ -75,10 +71,25 @@ public class NetworkPlayer : NetworkBehaviour
     [ClientRpc]
     private void ReceivePlayerViewClientRpc(string viewJson, ClientRpcParams clientRpcParams = default)
     {
+        if (string.IsNullOrEmpty(viewJson))
+        {
+            Debug.LogError("[NetworkPlayer] Boş view geldi!");
+            return;
+        }
+
         LatestView = JsonUtility.FromJson<PlayerView>(viewJson);
+
+        if (LatestView == null)
+        {
+            Debug.LogError("[NetworkPlayer] View çözülemedi! Uzunluk: " + viewJson.Length);
+            return;
+        }
+
+        int handCount = LatestView.OwnHand != null ? LatestView.OwnHand.Length : -1;
+        Debug.Log($"[NetworkPlayer] View geldi. Rev: {LatestView.Revision}, Faz: {LatestView.Phase}, El: {handCount}");
+
         OnLocalViewUpdated?.Invoke(LatestView);
-        
-        
+
         if (StateSynchronizer.Instance != null)
         {
             StateSynchronizer.Instance.NotifyLocalViewChanged(LatestView);

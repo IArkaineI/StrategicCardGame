@@ -1,5 +1,7 @@
+using System;
 using Unity.Netcode;
 using UnityEngine;
+using StrategicCardGame.Shared;
 
 public class NetworkDebugUI : MonoBehaviour
 {
@@ -8,12 +10,13 @@ public class NetworkDebugUI : MonoBehaviour
     private bool _callbacksRegistered;
     private bool _waitingForClientConnection;
     private float _connectTimer;
+    private int mySeat = -1;
+    private Vector2 _scroll;
 
     private const float ConnectTimeoutSeconds = 15f;
 
     private void Update()
     {
-        // NetworkManager hazır olunca olaylara abone ol
         if (!_callbacksRegistered && NetworkManager.Singleton != null)
         {
             NetworkManager.Singleton.OnClientConnectedCallback += HandleClientConnected;
@@ -21,7 +24,6 @@ public class NetworkDebugUI : MonoBehaviour
             _callbacksRegistered = true;
         }
 
-        // Client gerçekten bağlanamazsa zaman aşımı
         if (_waitingForClientConnection)
         {
             _connectTimer += Time.deltaTime;
@@ -69,7 +71,8 @@ public class NetworkDebugUI : MonoBehaviour
 
     private void OnGUI()
     {
-        GUILayout.BeginArea(new Rect(20, 20, 320, 300));
+        GUILayout.BeginArea(new Rect(20, 20, 340, 650));
+        _scroll = GUILayout.BeginScrollView(_scroll);
         GUILayout.Label($"Durum: {_statusMessage}");
 
         var nm = NetworkManager.Singleton;
@@ -94,14 +97,156 @@ public class NetworkDebugUI : MonoBehaviour
         else
         {
             string role = nm.IsHost ? "Host (Oyuncu 0)" : "Client (Oyuncu 1)";
-            // Sunucuda gerçek sayı; client'ta sunucuya bağlıysa host + ben = 2
             int playerCount = nm.IsServer ? nm.ConnectedClientsIds.Count : 2;
 
             GUILayout.Label($"Rol: {role}");
             GUILayout.Label($"Bağlı Oyuncu Sayısı: {playerCount}");
+            GUILayout.Space(10);
+
+            DrawView();
         }
 
+        GUILayout.EndScrollView();
         GUILayout.EndArea();
+    }
+
+    private void DrawView()
+    {
+        var view = NetworkPlayer.LocalPlayer != null ? NetworkPlayer.LocalPlayer.LatestView : null;
+
+        if (NetworkPlayer.LocalPlayer != null && NetworkPlayer.LocalPlayer.SeatPlayerId.Value >= 0)
+        {
+            mySeat = NetworkPlayer.LocalPlayer.SeatPlayerId.Value;
+        }
+
+        if (view == null)
+        {
+            GUILayout.Label("View bekleniyor...");
+            return;
+        }
+
+        GUILayout.Label($"Rev: {view.Revision}  Faz: {view.Phase}");
+        GUILayout.Label($"Sıra: Oyuncu {view.CurrentPlayerId}  Tur: {view.TurnNumber}");
+
+        if (view.Players != null && view.Players.Length >= 2)
+        {
+            GUILayout.Label($"Puan: {view.Players[0].Score} - {view.Players[1].Score}");
+        }
+
+        GUILayout.Space(8);
+        GUILayout.Label("--- Elin ---");
+
+        if (view.OwnHand == null)
+        {
+            GUILayout.Label("(el yok)");
+        }
+        else
+        {
+            foreach (var card in view.OwnHand)
+            {
+                if (card != null)
+                    GUILayout.Label($"{card.CardId} ({card.CurrentPower})");
+            }
+        }
+
+        GUILayout.Space(8);
+        GUILayout.Label("--- Sahalar ---");
+
+        if (view.Players != null)
+        {
+            for (int id = 0; id < view.Players.Length; id++)
+            {
+                var p = view.Players[id];
+                if (p == null) continue;
+
+                GUILayout.Label($"Oyuncu {id} (El: {p.HandCount}, Deste: {p.DeckCount})");
+
+                if (p.Board != null)
+                {
+                    foreach (var card in p.Board)
+                    {
+                        if (card != null)
+                            GUILayout.Label($"  {card.CardId} ({card.CurrentPower})");
+                    }
+                }
+            }
+        }
+
+        GUILayout.Space(10);
+        GUILayout.Label("--- Hamle ---");
+
+        if (view.CurrentPlayerId != mySeat)
+        {
+            GUILayout.Label("Bekle: Sende değil");
+        }
+        else
+        {
+            if (view.OwnHand != null)
+            {
+                foreach (var card in view.OwnHand)
+                {
+                    if (card == null) continue;
+
+                    if (GUILayout.Button($"Oyna: {card.CardId} ({card.CurrentPower})", GUILayout.Height(28)))
+                    {
+                        SendPlayCard(card.InstanceId);
+                    }
+                }
+            }
+
+            GUILayout.Space(6);
+
+            if (GUILayout.Button("PAS", GUILayout.Height(30)))
+            {
+                SendPass();
+            }
+        }
+    }
+
+    private void SendPlayCard(string instanceId)
+    {
+        if (NetworkCommandGateway.Instance == null)
+        {
+            Debug.LogError("[UI] NetworkCommandGateway yok!");
+            return;
+        }
+
+        var view = NetworkPlayer.LocalPlayer != null ? NetworkPlayer.LocalPlayer.LatestView : null;
+
+        var cmd = new GameCommand
+        {
+            CommandId = Guid.NewGuid().ToString(),
+            Type = CommandType.PlayCard,
+            CardInstanceId = instanceId,
+            TargetInstanceId = null,
+            ExpectedRevision = view != null ? view.Revision : 0
+        };
+
+        Debug.Log($"[UI] Kart oynama komutu gönderildi: {instanceId}");
+        NetworkCommandGateway.Instance.Send(cmd);
+    }
+
+    private void SendPass()
+    {
+        if (NetworkCommandGateway.Instance == null)
+        {
+            Debug.LogError("[UI] NetworkCommandGateway yok!");
+            return;
+        }
+
+        var view = NetworkPlayer.LocalPlayer != null ? NetworkPlayer.LocalPlayer.LatestView : null;
+
+        var cmd = new GameCommand
+        {
+            CommandId = Guid.NewGuid().ToString(),
+            Type = CommandType.Pass,
+            CardInstanceId = null,
+            TargetInstanceId = null,
+            ExpectedRevision = view != null ? view.Revision : 0
+        };
+
+        Debug.Log("[UI] PAS komutu gönderildi");
+        NetworkCommandGateway.Instance.Send(cmd);
     }
 
     private async void HostGame()
@@ -133,7 +278,6 @@ public class NetworkDebugUI : MonoBehaviour
 
         if (started)
         {
-            // StartClient() sadece denemeyi başlatır; gerçek bağlantıyı callback bekler
             _statusMessage = "Sunucuyla el sıkışılıyor...";
             _connectTimer = 0f;
             _waitingForClientConnection = true;
