@@ -44,6 +44,13 @@ namespace Core
             GameEvents.OnScoreChanged?.Invoke(playerScores[0], playerScores[1]);
         }
 
+        public int GetScore(int playerId)
+        {
+            if (playerId == 0) return playerScores[0];
+            if (playerId == 1) return playerScores[1];
+            return 0;
+        }
+        
         private int CalculatePlayerScore(int playerId)
         {
             int score = 0;
