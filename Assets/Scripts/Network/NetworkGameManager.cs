@@ -6,6 +6,8 @@ using UnityEngine;
 
 public class NetworkGameManager : NetworkBehaviour
 {
+    private const int MaxPlayers = 2;
+
     public static NetworkGameManager Instance { get; private set; }
 
     [Header("Oyun Ayarları")]
@@ -36,6 +38,16 @@ public class NetworkGameManager : NetworkBehaviour
         }
         Instance = this;
         // DontDestroyOnLoad bilerek kaldırıldı (sahneye yerleştirilmiş NetworkObject).
+    }
+
+    public override void OnDestroy()
+    {
+        base.OnDestroy();
+
+        if (Instance == this)
+        {
+            Instance = null;
+        }
     }
 
     public override void OnNetworkSpawn()
@@ -85,13 +97,15 @@ public class NetworkGameManager : NetworkBehaviour
 
         if (!_clientToSeatMap.TryGetValue(clientId, out int seatId))
         {
-            seatId = _clientToSeatMap.Count;
-            if (seatId >= 2)
+            seatId = FindFreeSeat();
+
+            if (seatId < 0)
             {
-                Debug.LogWarning("Oda dolu! 3. oyuncu kabul edilmiyor.");
+                Debug.LogWarning("Oda dolu! Yeni oyuncu kabul edilmiyor.");
                 nm.DisconnectClient(clientId);
                 return;
             }
+
             _clientToSeatMap[clientId] = seatId;
         }
 
@@ -100,6 +114,19 @@ public class NetworkGameManager : NetworkBehaviour
 
         UpdatePlayerCount();
         TryStartMatch();
+    }
+
+    /// <summary>En küçük boş koltuk numarasını döndürür. Boş yoksa -1.</summary>
+    private int FindFreeSeat()
+    {
+        for (int seat = 0; seat < MaxPlayers; seat++)
+        {
+            if (!_clientToSeatMap.ContainsValue(seat))
+            {
+                return seat;
+            }
+        }
+        return -1;
     }
 
     private void HandleClientConnected(ulong clientId)
@@ -126,7 +153,7 @@ public class NetworkGameManager : NetworkBehaviour
         if (nm == null || !nm.IsServer || !IsSpawned || _matchInProgress) return;
 
         // Hem 2 bağlantı hem 2 koltuk hazır olmalı
-        if (nm.ConnectedClientsIds.Count == 2 && _clientToSeatMap.Count == 2)
+        if (nm.ConnectedClientsIds.Count == MaxPlayers && _clientToSeatMap.Count == MaxPlayers)
         {
             StartMultiplayerMatch();
         }
