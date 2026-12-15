@@ -59,6 +59,24 @@ namespace StrategicCardGame.UI
             }
         }
 
+        public void ShowAborted(string reason, PlayerView lastView = null)
+        {
+            if (panelRoot != null)
+            {
+                panelRoot.SetActive(true);
+            }
+
+            if (lastView != null)
+            {
+                UpdateScores(lastView);
+            }
+
+            SetOutcome(
+                "MATCH ABORTED",
+                abortedColor,
+                string.IsNullOrWhiteSpace(reason) ? "Opponent disconnected or match was aborted." : reason);
+        }
+
         public void UpdateView(PlayerView view)
         {
             bool visible = view != null && (view.Phase == GamePhase.GameOver || view.Phase == GamePhase.Aborted);
@@ -69,6 +87,12 @@ namespace StrategicCardGame.UI
 
             if (!visible) return;
 
+            UpdateScores(view);
+            ApplyOutcome(view);
+        }
+
+        private void UpdateScores(PlayerView view)
+        {
             int ownScore = 0;
             int enemyScore = 0;
             if (view.Players != null)
@@ -87,8 +111,6 @@ namespace StrategicCardGame.UI
             {
                 scoreText.text = $"You {ownScore}  -  {enemyScore} Enemy";
             }
-
-            ApplyOutcome(view);
         }
 
         private void ApplyOutcome(PlayerView view)

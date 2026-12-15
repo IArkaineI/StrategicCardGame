@@ -3,6 +3,8 @@ using System.Collections;
 using StrategicCardGame.Shared;
 using StrategicCardGame.UI.Testing;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
 
 namespace StrategicCardGame.UI
 {
@@ -32,11 +34,13 @@ namespace StrategicCardGame.UI
         private string _pendingCardInstanceId;
         private TargetType _pendingTargetType = TargetType.None;
         private Coroutine _errorBannerCoroutine;
+        private NetworkGameManager _boundNetworkManager;
 
         private bool IsSelectingTarget => !string.IsNullOrEmpty(_pendingCardInstanceId);
 
         private void Awake()
         {
+            EnsureEventSystemExists();
             ResolveDependencies();
         }
 
@@ -60,6 +64,7 @@ namespace StrategicCardGame.UI
         {
             UnsubscribeUiEvents();
             UnsubscribeGatewayEvents();
+            UnbindNetworkDisconnect();
             StopErrorBannerCoroutine();
         }
 
@@ -67,6 +72,7 @@ namespace StrategicCardGame.UI
         {
             UnsubscribeUiEvents();
             UnsubscribeGatewayEvents();
+            UnbindNetworkDisconnect();
             StopErrorBannerCoroutine();
         }
 
@@ -249,7 +255,9 @@ namespace StrategicCardGame.UI
 
         private void HandleOfflineDemoRequested()
         {
-            MockCommandGateway mock = gatewaySource as MockCommandGateway ?? FindFirstObjectByType<MockCommandGateway>();
+            MockCommandGateway mock = gatewaySource as MockCommandGateway
+                ?? GetComponent<MockCommandGateway>()
+                ?? FindFirstObjectByType<MockCommandGateway>();
             if (mock == null)
             {
                 Debug.LogError("[GameUIController] MockCommandGateway not found for Offline Demo.", this);
@@ -257,6 +265,7 @@ namespace StrategicCardGame.UI
                 return;
             }
 
+            UnbindNetworkDisconnect();
             ClearTargetSelectionState();
             StopErrorBannerCoroutine();
             cardPreviewPanel?.HideImmediate();
@@ -275,17 +284,60 @@ namespace StrategicCardGame.UI
             ClearTargetSelectionState();
             StopErrorBannerCoroutine();
             cardPreviewPanel?.HideImmediate();
+            BindNetworkDisconnect();
             SwitchGateway(NetworkCommandGateway.Instance);
         }
 
         private void HandleBackToLobbyClicked()
         {
+            UnbindNetworkDisconnect();
             ClearTargetSelectionState();
             StopErrorBannerCoroutine();
             cardPreviewPanel?.HideImmediate();
             mulliganPanel?.Hide();
             resultPanel?.Hide();
             lobbyPanel?.Show();
+        }
+
+        private void BindNetworkDisconnect()
+        {
+            UnbindNetworkDisconnect();
+            if (NetworkGameManager.Instance == null) return;
+
+            _boundNetworkManager = NetworkGameManager.Instance;
+            _boundNetworkManager.OnPlayerDisconnected += HandleOnlineDisconnected;
+        }
+
+        private void UnbindNetworkDisconnect()
+        {
+            if (_boundNetworkManager == null) return;
+
+            _boundNetworkManager.OnPlayerDisconnected -= HandleOnlineDisconnected;
+            _boundNetworkManager = null;
+        }
+
+        private void HandleOnlineDisconnected(string reason)
+        {
+            if (!ReferenceEquals(_gateway, NetworkCommandGateway.Instance)) return;
+
+            ClearTargetSelectionState();
+            StopErrorBannerCoroutine();
+            cardPreviewPanel?.HideImmediate();
+            mulliganPanel?.Hide();
+            resultPanel?.ShowAborted(reason, _currentView);
+        }
+
+        private static void EnsureEventSystemExists()
+        {
+            if (EventSystem.current != null || FindFirstObjectByType<EventSystem>() != null)
+            {
+                return;
+            }
+
+            var eventObj = new GameObject("EventSystem (Auto)");
+            eventObj.AddComponent<EventSystem>();
+            InputSystemUIInputModule inputModule = eventObj.AddComponent<InputSystemUIInputModule>();
+            inputModule.AssignDefaultActions();
         }
 
         private void HandleCardHovered(CardView cardView)

@@ -1,6 +1,9 @@
+using System;
 using System.Collections.Generic;
+using System.IO;
 using TMPro;
 using UnityEngine;
+using UnityEngine.TextCore.LowLevel;
 #if UNITY_EDITOR
 using UnityEditor;
 #endif
@@ -10,10 +13,10 @@ namespace StrategicCardGame.UI
     public static class TmpTurkishFontBootstrap
     {
         private const string TurkishCharacters = "ğĞıİşŞçÇöÖüÜ";
-        private static readonly string[] PreferredOsFonts = { "Segoe UI", "Arial", "Tahoma", "Verdana" };
+        private static readonly string[] WindowsFontFileNames = { "segoeui.ttf", "arial.ttf", "tahoma.ttf", "verdana.ttf" };
+        private static readonly string[] SystemFontFamilies = { "Segoe UI", "Arial", "Tahoma", "Liberation Sans" };
 
         private static TMP_FontAsset _runtimeFallbackFont;
-        private static Font _runtimeOsFont;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void InitializeRuntimeFallback()
@@ -29,17 +32,10 @@ namespace StrategicCardGame.UI
         {
             if (_runtimeFallbackFont == null)
             {
-                _runtimeOsFont = Font.CreateDynamicFontFromOSFont(PreferredOsFonts, 32);
-                if (_runtimeOsFont == null)
-                {
-                    Debug.LogWarning("[TmpTurkishFontBootstrap] Could not load an OS font for Turkish fallback.");
-                    return;
-                }
-
-                _runtimeFallbackFont = TMP_FontAsset.CreateFontAsset(_runtimeOsFont);
+                _runtimeFallbackFont = CreateDynamicTurkishFontAsset();
                 if (_runtimeFallbackFont == null)
                 {
-                    Debug.LogWarning("[TmpTurkishFontBootstrap] Failed to create dynamic TMP_FontAsset.");
+                    Debug.LogWarning("[TmpTurkishFontBootstrap] Unable to create dynamic Turkish fallback font.");
                     return;
                 }
 
@@ -60,6 +56,46 @@ namespace StrategicCardGame.UI
 
                 RegisterIntoList(defaultFont.fallbackFontAssetTable, _runtimeFallbackFont);
             }
+        }
+
+        private static TMP_FontAsset CreateDynamicTurkishFontAsset()
+        {
+            // 1. Direct OS font file path (fast, zero-warning on Windows via FontEngine.LoadFontFace(filePath)).
+            string fontsFolder = Environment.GetFolderPath(Environment.SpecialFolder.Fonts);
+            if (!string.IsNullOrEmpty(fontsFolder) && Directory.Exists(fontsFolder))
+            {
+                for (int i = 0; i < WindowsFontFileNames.Length; i++)
+                {
+                    string fontPath = Path.Combine(fontsFolder, WindowsFontFileNames[i]);
+                    if (!File.Exists(fontPath)) continue;
+
+                    TMP_FontAsset asset = TMP_FontAsset.CreateFontAsset(
+                        fontPath,
+                        0,
+                        90,
+                        9,
+                        GlyphRenderMode.SDFAA,
+                        1024,
+                        1024);
+
+                    if (asset != null)
+                    {
+                        return asset;
+                    }
+                }
+            }
+
+            // 2. Cross-platform fallback via system font family lookup.
+            for (int i = 0; i < SystemFontFamilies.Length; i++)
+            {
+                TMP_FontAsset asset = TMP_FontAsset.CreateFontAsset(SystemFontFamilies[i], "Regular", 90);
+                if (asset != null)
+                {
+                    return asset;
+                }
+            }
+
+            return null;
         }
 
         private static void RegisterIntoList(List<TMP_FontAsset> list, TMP_FontAsset fallback)
@@ -91,19 +127,12 @@ namespace StrategicCardGame.UI
 
         private static void CleanupRuntimeFallback()
         {
-            if (_runtimeFallbackFont != null)
-            {
-                TMP_Settings.fallbackFontAssets?.Remove(_runtimeFallbackFont);
-                TMP_Settings.defaultFontAsset?.fallbackFontAssetTable?.Remove(_runtimeFallbackFont);
-                Object.DestroyImmediate(_runtimeFallbackFont);
-                _runtimeFallbackFont = null;
-            }
+            if (_runtimeFallbackFont == null) return;
 
-            if (_runtimeOsFont != null)
-            {
-                Object.DestroyImmediate(_runtimeOsFont);
-                _runtimeOsFont = null;
-            }
+            TMP_Settings.fallbackFontAssets?.Remove(_runtimeFallbackFont);
+            TMP_Settings.defaultFontAsset?.fallbackFontAssetTable?.Remove(_runtimeFallbackFont);
+            UnityEngine.Object.DestroyImmediate(_runtimeFallbackFont);
+            _runtimeFallbackFont = null;
         }
 #endif
     }

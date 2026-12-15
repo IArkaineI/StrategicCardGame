@@ -19,6 +19,7 @@ namespace StrategicCardGame.UI.EditorTools
 
         private const string CardViewPrefabPath = UiPrefabsFolder + "/CardView.prefab";
         private const string CardBackPrefabPath = UiPrefabsFolder + "/CardBackView.prefab";
+        private const string GameUICanvasPrefabPath = UiPrefabsFolder + "/GameUICanvas.prefab";
         private const string GameScenePath = ScenesFolder + "/Game.unity";
 
         private static readonly Color TableBackgroundColor = new Color(0.06f, 0.08f, 0.13f, 1f);
@@ -46,6 +47,15 @@ namespace StrategicCardGame.UI.EditorTools
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
 
+            bool prefabBuilt = BuildGameUICanvasPrefab();
+            if (!prefabBuilt)
+            {
+                return;
+            }
+
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+
             bool sceneBuilt = BuildGameScene();
             if (!sceneBuilt)
             {
@@ -56,10 +66,11 @@ namespace StrategicCardGame.UI.EditorTools
             AssetDatabase.Refresh();
 
             Debug.Log(
-                $"[UIPrototypeBuilder] Successfully built and wired:\n" +
+                $"[UIPrototypeBuilder] Successfully built and verified:\n" +
                 $"- {CardViewPrefabPath}\n" +
                 $"- {CardBackPrefabPath}\n" +
-                $"- {GameScenePath} (all UI controllers, Preview, Lobby & prefab references verified)");
+                $"- {GameUICanvasPrefabPath} (self-contained drag-and-drop UI prefab)\n" +
+                $"- {GameScenePath} (instantiates GameUICanvas.prefab, all references verified)");
         }
 
         private static void BuildCardViewPrefab()
@@ -174,11 +185,8 @@ namespace StrategicCardGame.UI.EditorTools
             Object.DestroyImmediate(root);
         }
 
-        private static bool BuildGameScene()
+        private static bool BuildGameUICanvasPrefab()
         {
-            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-
-            // Load prefab assets AFTER NewScene because NewScene unloads previously unreferenced assets.
             GameObject cardViewGo = AssetDatabase.LoadAssetAtPath<GameObject>(CardViewPrefabPath);
             GameObject cardBackGo = AssetDatabase.LoadAssetAtPath<GameObject>(CardBackPrefabPath);
             CardView cardViewPrefab = cardViewGo != null ? cardViewGo.GetComponent<CardView>() : null;
@@ -187,19 +195,58 @@ namespace StrategicCardGame.UI.EditorTools
             if (cardViewPrefab == null || cardBackPrefab == null)
             {
                 Debug.LogError(
-                    $"[UIPrototypeBuilder] Failed to load prefab components after NewScene. " +
+                    $"[UIPrototypeBuilder] Failed to load card prefabs for GameUICanvas. " +
                     $"CardView={cardViewPrefab != null}, CardBackView={cardBackPrefab != null}.");
+                return false;
+            }
+
+            GameObject canvasRoot = CreateSelfContainedGameUICanvas(cardViewPrefab, cardBackPrefab);
+            bool validBeforeSave = VerifyGameUICanvas(canvasRoot, "GameUICanvas (pre-save)");
+
+            if (!validBeforeSave)
+            {
+                Object.DestroyImmediate(canvasRoot);
+                Debug.LogError("[UIPrototypeBuilder] GameUICanvas failed pre-save verification. Prefab was NOT saved.");
+                return false;
+            }
+
+            GameObject savedPrefab = PrefabUtility.SaveAsPrefabAsset(canvasRoot, GameUICanvasPrefabPath);
+            Object.DestroyImmediate(canvasRoot);
+
+            if (savedPrefab == null)
+            {
+                Debug.LogError($"[UIPrototypeBuilder] Failed to save prefab at '{GameUICanvasPrefabPath}'.");
+                return false;
+            }
+
+            return true;
+        }
+
+        private static bool BuildGameScene()
+        {
+            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+            // Load GameUICanvas prefab AFTER NewScene because NewScene unloads unreferenced assets.
+            GameObject uiCanvasPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(GameUICanvasPrefabPath);
+            if (uiCanvasPrefab == null)
+            {
+                Debug.LogError($"[UIPrototypeBuilder] Failed to load '{GameUICanvasPrefabPath}' after NewScene.");
                 return false;
             }
 
             CreateMainCamera();
             CreateEventSystem();
-            CreateMockMatchSystems(out CoreCardCatalogAdapter catalog, out MockCommandGateway gateway);
-            bool allWired = CreateGameCanvas(cardViewPrefab, cardBackPrefab, catalog, gateway);
 
-            if (!allWired)
+            GameObject uiCanvasInstance = (GameObject)PrefabUtility.InstantiatePrefab(uiCanvasPrefab);
+            if (uiCanvasInstance == null)
             {
-                Debug.LogError("[UIPrototypeBuilder] One or more UI references failed verification. Scene was NOT saved.");
+                Debug.LogError("[UIPrototypeBuilder] Failed to instantiate GameUICanvas prefab into Game.unity.");
+                return false;
+            }
+
+            if (!VerifyGameUICanvas(uiCanvasInstance, "Game.unity -> GameUICanvas"))
+            {
+                Debug.LogError("[UIPrototypeBuilder] One or more UI references failed verification in Game.unity. Scene was NOT saved.");
                 return false;
             }
 
@@ -230,26 +277,9 @@ namespace StrategicCardGame.UI.EditorTools
             inputModule.AssignDefaultActions();
         }
 
-        private static void CreateMockMatchSystems(out CoreCardCatalogAdapter catalog, out MockCommandGateway gateway)
+        private static GameObject CreateSelfContainedGameUICanvas(CardView cardViewPrefab, CardBackView cardBackPrefab)
         {
-            var systemsObj = new GameObject("MockMatchSystems");
-            catalog = systemsObj.AddComponent<CoreCardCatalogAdapter>();
-            catalog.PopulateFromCardsFolder();
-
-            gateway = systemsObj.AddComponent<MockCommandGateway>();
-            var so = new SerializedObject(gateway);
-            so.FindProperty("cardCatalogSource").objectReferenceValue = catalog;
-            so.FindProperty("startMatchOnStart").boolValue = false;
-            so.ApplyModifiedPropertiesWithoutUndo();
-        }
-
-        private static bool CreateGameCanvas(
-            CardView cardViewPrefab,
-            CardBackView cardBackPrefab,
-            CoreCardCatalogAdapter catalog,
-            MockCommandGateway gateway)
-        {
-            var canvasObj = new GameObject("Canvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            var canvasObj = new GameObject("GameUICanvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             Canvas canvas = canvasObj.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
 
@@ -258,6 +288,16 @@ namespace StrategicCardGame.UI.EditorTools
             scaler.referenceResolution = new Vector2(1920f, 1080f);
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
             scaler.matchWidthOrHeight = 0.5f;
+
+            // Self-contained catalog (25 cards) + offline MockCommandGateway (starts idle until Offline Demo is clicked).
+            CoreCardCatalogAdapter catalog = canvasObj.AddComponent<CoreCardCatalogAdapter>();
+            catalog.PopulateFromCardsFolder();
+
+            MockCommandGateway gateway = canvasObj.AddComponent<MockCommandGateway>();
+            var gwSo = new SerializedObject(gateway);
+            gwSo.FindProperty("cardCatalogSource").objectReferenceValue = catalog;
+            gwSo.FindProperty("startMatchOnStart").boolValue = false;
+            gwSo.ApplyModifiedPropertiesWithoutUndo();
 
             // 1. EnemyHandPanel (top strip)
             GameObject enemyHandObj = CreatePanel("EnemyHandPanel", canvasObj.transform, new Vector2(0.02f, 0.84f), new Vector2(0.98f, 0.99f), new Color(0.04f, 0.06f, 0.10f, 0.50f));
@@ -327,18 +367,62 @@ namespace StrategicCardGame.UI.EditorTools
             ctrlSo.FindProperty("lobbyPanel").objectReferenceValue = lobbyPanelUI;
             ctrlSo.ApplyModifiedPropertiesWithoutUndo();
 
+            return canvasObj;
+        }
+
+        private static bool VerifyGameUICanvas(GameObject canvasObj, string context)
+        {
+            if (canvasObj == null)
+            {
+                Debug.LogError($"[UIPrototypeBuilder] ({context}) canvasObj is null.");
+                return false;
+            }
+
+            CoreCardCatalogAdapter catalog = canvasObj.GetComponent<CoreCardCatalogAdapter>();
+            MockCommandGateway gateway = canvasObj.GetComponent<MockCommandGateway>();
+            GameUIController controller = canvasObj.GetComponent<GameUIController>();
+            BoardUI boardUI = canvasObj.GetComponent<BoardUI>();
+            MulliganPanelUI mulliganPanelUI = canvasObj.GetComponent<MulliganPanelUI>();
+            CardPreviewPanelUI previewPanelUI = canvasObj.GetComponent<CardPreviewPanelUI>();
+            ResultPanelUI resultPanelUI = canvasObj.GetComponent<ResultPanelUI>();
+            LobbyPanelUI lobbyPanelUI = canvasObj.GetComponent<LobbyPanelUI>();
+            HandUI handUI = canvasObj.GetComponentInChildren<HandUI>(true);
+            EnemyHandUI enemyHandUI = canvasObj.GetComponentInChildren<EnemyHandUI>(true);
+            StatusPanelUI statusPanelUI = canvasObj.GetComponentInChildren<StatusPanelUI>(true);
+
             bool ok = true;
+            ok &= VerifyObjectReference(gateway, "cardCatalogSource");
             ok &= VerifyObjectReference(boardUI, "cardViewPrefab");
             ok &= VerifyObjectReference(mulliganPanelUI, "cardViewPrefab");
             ok &= VerifyObjectReference(handUI, "cardViewPrefab");
             ok &= VerifyObjectReference(enemyHandUI, "cardBackPrefab");
+            ok &= VerifyObjectReference(statusPanelUI, "passButton");
             ok &= VerifyObjectReference(previewPanelUI, "panelRoot");
             ok &= VerifyObjectReference(lobbyPanelUI, "panelRoot");
             ok &= VerifyObjectReference(lobbyPanelUI, "offlineDemoButton");
             ok &= VerifyObjectReference(lobbyPanelUI, "roomCodeInput");
             ok &= VerifyObjectReference(resultPanelUI, "backToLobbyButton");
+            ok &= VerifyObjectReference(controller, "gatewaySource");
+            ok &= VerifyObjectReference(controller, "catalogSource");
             ok &= VerifyObjectReference(controller, "cardPreviewPanel");
             ok &= VerifyObjectReference(controller, "lobbyPanel");
+
+            if (catalog != null)
+            {
+                var catalogSo = new SerializedObject(catalog);
+                SerializedProperty cardsProp = catalogSo.FindProperty("cardAssets");
+                if (cardsProp == null || cardsProp.arraySize < 25)
+                {
+                    Debug.LogError($"[UIPrototypeBuilder] ({context}) CoreCardCatalogAdapter expected 25 cards, found {cardsProp?.arraySize ?? 0}.");
+                    ok = false;
+                }
+            }
+            else
+            {
+                Debug.LogError($"[UIPrototypeBuilder] ({context}) Missing CoreCardCatalogAdapter.");
+                ok = false;
+            }
+
             return ok;
         }
 

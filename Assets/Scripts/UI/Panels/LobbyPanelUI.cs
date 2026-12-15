@@ -21,6 +21,9 @@ namespace StrategicCardGame.UI
         [SerializeField] private Button copyCodeButton;
         [SerializeField] private Button joinRoomButton;
 
+        [Header("Online Scene Integration")]
+        [SerializeField] private bool disableLegacyNetworkDebugUI = true;
+
         [Header("Status Colors")]
         [SerializeField] private Color normalStatusColor = new Color(0.84f, 0.89f, 0.96f, 1f);
         [SerializeField] private Color successStatusColor = new Color(0.38f, 0.90f, 0.50f, 1f);
@@ -61,6 +64,7 @@ namespace StrategicCardGame.UI
 
         private void OnEnable()
         {
+            DisableLegacyDebugOverlayIfConfigured();
             TryBindNetworkEvents();
         }
 
@@ -109,6 +113,7 @@ namespace StrategicCardGame.UI
         {
             _isHiddenByMatch = false;
             _isBusy = false;
+            DisableLegacyDebugOverlayIfConfigured();
             _currentRoomCode = string.Empty;
 
             if (panelRoot != null)
@@ -357,6 +362,20 @@ namespace StrategicCardGame.UI
 
             statusText.text = message ?? string.Empty;
             statusText.color = color;
+        }
+
+        private void DisableLegacyDebugOverlayIfConfigured()
+        {
+            if (!disableLegacyNetworkDebugUI) return;
+
+            NetworkDebugUI[] legacyOverlays = FindObjectsByType<NetworkDebugUI>(FindObjectsSortMode.None);
+            for (int i = 0; i < legacyOverlays.Length; i++)
+            {
+                if (legacyOverlays[i] != null && legacyOverlays[i].enabled)
+                {
+                    legacyOverlays[i].enabled = false;
+                }
+            }
         }
 
         private static LobbyManager ResolveLobbyManager()
