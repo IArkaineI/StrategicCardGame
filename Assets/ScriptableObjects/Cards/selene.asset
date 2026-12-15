@@ -16,7 +16,7 @@ MonoBehaviour:
   cardName: Selene
   description: "Ay \u0131\u015F\u0131\u011F\u0131yla se\xE7ilen dost karta 2 g\xFC\xE7
     ekler."
-  artwork: {fileID: 0}
+  artwork: {fileID: 21300000, guid: cd40d7cdd486ef9419f3815bbee439e9, type: 3}
   basePower: 3
   abilityType: 2
   abilityValue: 2

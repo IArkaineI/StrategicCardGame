@@ -15,7 +15,7 @@ MonoBehaviour:
   cardId: asteria
   cardName: Asteria
   description: "Kendi destesinden 1 kart \xE7eker."
-  artwork: {fileID: 0}
+  artwork: {fileID: 21300000, guid: 3ae71a91a5fb18649b90c32106aa2fb6, type: 3}
   basePower: 1
   abilityType: 5
   abilityValue: 1

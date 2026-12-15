@@ -15,7 +15,7 @@ MonoBehaviour:
   cardId: ares
   cardName: Ares
   description: "Se\xE7ilen rakip karta 3 hasar verir."
-  artwork: {fileID: 0}
+  artwork: {fileID: 21300000, guid: 3d989affc65079b41ae189604820361c, type: 3}
   basePower: 4
   abilityType: 1
   abilityValue: 3

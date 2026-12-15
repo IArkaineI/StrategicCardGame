@@ -15,7 +15,7 @@ MonoBehaviour:
   cardId: orpheus
   cardName: Orpheus
   description: "Se\xE7ilen di\u011Fer dost karta 3 g\xFC\xE7 ekler."
-  artwork: {fileID: 0}
+  artwork: {fileID: 21300000, guid: 760afc56100e2324e8d6123c1ffff8d8, type: 3}
   basePower: 3
   abilityType: 2
   abilityValue: 3

@@ -15,7 +15,7 @@ MonoBehaviour:
   cardId: helios
   cardName: Helios
   description: "Se\xE7ilen rakip karta 2 hasar verir."
-  artwork: {fileID: 0}
+  artwork: {fileID: 21300000, guid: 9e49b7642d0edb34c8051c75c99f125b, type: 3}
   basePower: 3
   abilityType: 1
   abilityValue: 2

@@ -15,7 +15,7 @@ MonoBehaviour:
   cardId: hades
   cardName: Hades
   description: "Di\u011Fer t\xFCm dost kartlara 1 g\xFC\xE7 ekler."
-  artwork: {fileID: 0}
+  artwork: {fileID: 21300000, guid: c87d67254a431854eaa6659dd6bab1d1, type: 3}
   basePower: 5
   abilityType: 4
   abilityValue: 1
