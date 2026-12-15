@@ -15,7 +15,7 @@ MonoBehaviour:
   cardId: herakles
   cardName: Herakles
   description: "\xD6zel yetene\u011Fi yok."
-  artwork: {fileID: 0}
+  artwork: {fileID: 21300000, guid: fa26268df6bab5b478c8f0a8aa5a3d8c, type: 3}
   basePower: 10
   abilityType: 0
   abilityValue: 0

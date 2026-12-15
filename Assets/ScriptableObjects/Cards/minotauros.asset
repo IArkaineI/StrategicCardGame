@@ -15,7 +15,7 @@ MonoBehaviour:
   cardId: minotauros
   cardName: Minotauros
   description: "\xD6zel yetene\u011Fi yok."
-  artwork: {fileID: 0}
+  artwork: {fileID: 21300000, guid: 14f29d4228ee1b24bb476a30d0cb4912, type: 3}
   basePower: 7
   abilityType: 0
   abilityValue: 0

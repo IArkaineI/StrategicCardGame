@@ -15,7 +15,7 @@ MonoBehaviour:
   cardId: odysseus
   cardName: Odysseus
   description: "Se\xE7ilen rakip karta 2 hasar verir."
-  artwork: {fileID: 0}
+  artwork: {fileID: 21300000, guid: 3d8dd58438c1f034d91db6fd782f6bb2, type: 3}
   basePower: 3
   abilityType: 1
   abilityValue: 2

@@ -15,7 +15,7 @@ MonoBehaviour:
   cardId: zeus
   cardName: Zeus
   description: "Y\u0131ld\u0131r\u0131m\u0131yla se\xE7ilen rakip karta 5 hasar verir."
-  artwork: {fileID: 0}
+  artwork: {fileID: 21300000, guid: b2b0f9c87d07f8b4788b1beae2715365, type: 3}
   basePower: 4
   abilityType: 1
   abilityValue: 5
