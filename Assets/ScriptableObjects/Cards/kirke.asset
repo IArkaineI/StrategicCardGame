@@ -15,7 +15,7 @@ MonoBehaviour:
   cardId: kirke
   cardName: Kirke
   description: "Kendi destesinden 1 kart \xE7eker."
-  artwork: {fileID: 0}
+  artwork: {fileID: 21300000, guid: e51ae0db34d0ddb4696373cd010c1256, type: 3}
   basePower: 1
   abilityType: 5
   abilityValue: 1

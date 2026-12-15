@@ -15,7 +15,7 @@ MonoBehaviour:
   cardId: perseus
   cardName: Perseus
   description: "Se\xE7ilen rakip karta 4 hasar verir."
-  artwork: {fileID: 0}
+  artwork: {fileID: 21300000, guid: a5a1f7143d67e394bb1545240477eafb, type: 3}
   basePower: 2
   abilityType: 1
   abilityValue: 4

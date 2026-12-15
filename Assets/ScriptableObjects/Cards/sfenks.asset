@@ -15,7 +15,7 @@ MonoBehaviour:
   cardId: sfenks
   cardName: Sfenks
   description: "Bilmecesiyle desteden 1 kart \xE7eker."
-  artwork: {fileID: 0}
+  artwork: {fileID: 21300000, guid: e2f849e4ee1308f458e9d9adcad7763c, type: 3}
   basePower: 2
   abilityType: 5
   abilityValue: 1

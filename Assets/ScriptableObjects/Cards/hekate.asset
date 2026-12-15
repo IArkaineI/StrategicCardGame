@@ -15,7 +15,7 @@ MonoBehaviour:
   cardId: hekate
   cardName: Hekate
   description: "Rakip sahadaki t\xFCm kartlara 1 hasar verir."
-  artwork: {fileID: 0}
+  artwork: {fileID: 21300000, guid: 8798a7ec8e957304ba4388dc0373e016, type: 3}
   basePower: 4
   abilityType: 3
   abilityValue: 1
