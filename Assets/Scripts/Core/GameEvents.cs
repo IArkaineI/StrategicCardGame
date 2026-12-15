@@ -55,6 +55,12 @@ namespace Core
         // Core, başlangıç ellerinin dağıtılmasını ister
         public static Action OnStartingCardsRequested;
 
+        // Core, oyuncunun elinin boş olup olmadığını sorar (playerId)
+        public static Func<int, bool> IsHandEmpty;
+
+        // Yazı-tura sonucu (ilk başlayacak playerId)
+        public static Action<int> OnCoinFlipResult;
+
         /// <summary>
         /// Event'leri temizle (sahne değişimlerinde çağrılmalı)
         /// </summary>
@@ -76,6 +82,8 @@ namespace Core
             OnCardsDrawn = null;
             OnDrawRequested = null;
             OnStartingCardsRequested = null;
+            IsHandEmpty = null;
+            OnCoinFlipResult = null;
         }
     }
 }

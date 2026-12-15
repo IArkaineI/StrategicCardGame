@@ -17,6 +17,8 @@ namespace Core
 
         public GameState CurrentState => currentState;
         public GameConfig Config => gameConfig;
+        public PlayerState GetPlayerState(int playerId) =>
+            new PlayerState(playerId, turnManager, scoreManager, boardManager);
 
         private void Awake()
         {
@@ -45,11 +47,20 @@ namespace Core
             ChangeState(GameState.InitializingGame);
         }
 
-        public void ChangeState(GameState newState)
+        // Hedef seçimi sırasında kullanılır: StartPlaying'i tekrar çalıştırmadan durum değiştirir
+        public void BeginAbilityResolution() => SetState(GameState.ResolvingAbility);
+        public void EndAbilityResolution() => SetState(GameState.Playing);
+
+        private void SetState(GameState newState)
         {
             Debug.Log($"[GameManager] State değişti: {currentState} -> {newState}");
             currentState = newState;
             GameEvents.OnGameStateChanged?.Invoke(newState);
+        }
+
+        public void ChangeState(GameState newState)
+        {
+            SetState(newState);
 
             switch (newState)
             {
@@ -98,14 +109,17 @@ namespace Core
             }
 
             GameEvents.OnCardsDrawing?.Invoke(0);
+            GameEvents.OnCardsDrawing?.Invoke(1);
             GameEvents.OnStartingCardsRequested.Invoke();
             Invoke(nameof(OnCardsDrawn), 0.5f);
         }
 
         private void OnCardsDrawn()
         {
-            // Event tetikle: Kart çekme tamamlandı
-            GameEvents.OnCardsDrawn?.Invoke(0, 10);
+            for (int id = 0; id < 2; id++)
+            {
+                GameEvents.OnCardsDrawn?.Invoke(id, gameConfig.startingHandSize);
+            }
             ChangeState(GameState.Mulligan);
         }
 
@@ -140,6 +154,7 @@ namespace Core
             Debug.Log("[GameManager] Yazı-tura atılıyor...");
             int firstPlayer = Random.Range(0, 2);
             turnManager.SetFirstPlayer(firstPlayer);
+            GameEvents.OnCoinFlipResult?.Invoke(firstPlayer);
             Debug.Log($"[GameManager] İlk oyuncu: Oyuncu {firstPlayer + 1}");
             Invoke(nameof(ChangeToPlaying), 1f);
         }

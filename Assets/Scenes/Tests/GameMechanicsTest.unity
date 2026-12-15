@@ -313,6 +313,7 @@ GameObject:
   - component: {fileID: 295415433}
   - component: {fileID: 295415435}
   - component: {fileID: 295415434}
+  - component: {fileID: 295415436}
   m_Layer: 0
   m_Name: CardSystem
   m_TagString: Untagged
@@ -379,6 +380,19 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b395881f1188145e388773d0b1b09c43, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MulliganAutoSkip
+  cardSystem: {fileID: 295415433}
+--- !u!114 &295415436
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 295415431}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ecc551cc1b33283acab554afae517bf9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HandQueryBridge
   cardSystem: {fileID: 295415433}
 --- !u!1 &513651796
 GameObject:
