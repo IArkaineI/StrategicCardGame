@@ -100,6 +100,9 @@ namespace StrategicCardGame.Cards
 
         public int Draw(int playerId, int count) => DeckManager.Draw(_players[playerId], count);
 
+        /// <summary>Karıştırma tohumunu ayarlar (0 = her maçta rastgele). Ağ maçında host verir.</summary>
+        public void SetRandomSeed(int seed) => randomSeed = seed;
+
         public bool IsHandEmpty(int playerId) => HandManager.IsEmpty(_players[playerId]);
 
         private void HandleDrawRequested(int playerId, int count)
