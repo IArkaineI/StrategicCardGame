@@ -42,16 +42,24 @@ namespace StrategicCardGame.UI.EditorTools
 
             BuildCardViewPrefab();
             BuildCardBackPrefab();
-            BuildGameScene();
+
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+
+            bool sceneBuilt = BuildGameScene();
+            if (!sceneBuilt)
+            {
+                return;
+            }
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
 
             Debug.Log(
-                $"[UIPrototypeBuilder] Successfully generated:\n" +
+                $"[UIPrototypeBuilder] Successfully built and wired:\n" +
                 $"- {CardViewPrefabPath}\n" +
                 $"- {CardBackPrefabPath}\n" +
-                $"- {GameScenePath}");
+                $"- {GameScenePath} (all UI controllers & prefab references verified)");
         }
 
         private static void BuildCardViewPrefab()
@@ -64,10 +72,9 @@ namespace StrategicCardGame.UI.EditorTools
             layout.preferredWidth = 160f;
             layout.preferredHeight = 230f;
 
-            // Highlight frame sits behind Background with a 5px outset to create a crisp outer border.
+            // Highlight frame sits behind Background with a 5px outset to form a crisp outer border.
             GameObject highlightObj = CreateUiObject("HighlightFrame", root.transform);
-            RectTransform highlightRect = highlightObj.GetComponent<RectTransform>();
-            StretchFull(highlightRect, -5f, -5f, -5f, -5f);
+            StretchFull(highlightObj.GetComponent<RectTransform>(), -5f, -5f, -5f, -5f);
             Image highlightImage = highlightObj.AddComponent<Image>();
             highlightImage.color = GoldAccentColor;
             highlightImage.raycastTarget = false;
@@ -165,16 +172,37 @@ namespace StrategicCardGame.UI.EditorTools
             Object.DestroyImmediate(root);
         }
 
-        private static void BuildGameScene()
+        private static bool BuildGameScene()
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
+            // Load prefab assets AFTER NewScene because NewScene unloads previously unreferenced assets.
+            GameObject cardViewGo = AssetDatabase.LoadAssetAtPath<GameObject>(CardViewPrefabPath);
+            GameObject cardBackGo = AssetDatabase.LoadAssetAtPath<GameObject>(CardBackPrefabPath);
+            CardView cardViewPrefab = cardViewGo != null ? cardViewGo.GetComponent<CardView>() : null;
+            CardBackView cardBackPrefab = cardBackGo != null ? cardBackGo.GetComponent<CardBackView>() : null;
+
+            if (cardViewPrefab == null || cardBackPrefab == null)
+            {
+                Debug.LogError(
+                    $"[UIPrototypeBuilder] Failed to load prefab components after NewScene. " +
+                    $"CardView={cardViewPrefab != null}, CardBackView={cardBackPrefab != null}.");
+                return false;
+            }
+
             CreateMainCamera();
             CreateEventSystem();
-            CreateMockMatchSystems();
-            CreateGameCanvas();
+            CreateMockMatchSystems(out CoreCardCatalogAdapter catalog, out MockCommandGateway gateway);
+            bool allWired = CreateGameCanvas(cardViewPrefab, cardBackPrefab, catalog, gateway);
+
+            if (!allWired)
+            {
+                Debug.LogError("[UIPrototypeBuilder] One or more prefab references failed verification. Scene was NOT marked complete.");
+                return false;
+            }
 
             EditorSceneManager.SaveScene(scene, GameScenePath);
+            return true;
         }
 
         private static void CreateMainCamera()
@@ -200,19 +228,23 @@ namespace StrategicCardGame.UI.EditorTools
             inputModule.AssignDefaultActions();
         }
 
-        private static void CreateMockMatchSystems()
+        private static void CreateMockMatchSystems(out CoreCardCatalogAdapter catalog, out MockCommandGateway gateway)
         {
             var systemsObj = new GameObject("MockMatchSystems");
-            CoreCardCatalogAdapter catalog = systemsObj.AddComponent<CoreCardCatalogAdapter>();
+            catalog = systemsObj.AddComponent<CoreCardCatalogAdapter>();
             catalog.PopulateFromCardsFolder();
 
-            MockCommandGateway gateway = systemsObj.AddComponent<MockCommandGateway>();
+            gateway = systemsObj.AddComponent<MockCommandGateway>();
             var so = new SerializedObject(gateway);
             so.FindProperty("cardCatalogSource").objectReferenceValue = catalog;
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        private static void CreateGameCanvas()
+        private static bool CreateGameCanvas(
+            CardView cardViewPrefab,
+            CardBackView cardBackPrefab,
+            CoreCardCatalogAdapter catalog,
+            MockCommandGateway gateway)
         {
             var canvasObj = new GameObject("Canvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             Canvas canvas = canvasObj.GetComponent<Canvas>();
@@ -225,83 +257,164 @@ namespace StrategicCardGame.UI.EditorTools
             scaler.matchWidthOrHeight = 0.5f;
 
             // 1. EnemyHandPanel (top strip)
-            GameObject enemyHand = CreatePanel("EnemyHandPanel", canvasObj.transform, new Vector2(0.02f, 0.84f), new Vector2(0.98f, 0.99f), new Color(0.04f, 0.06f, 0.10f, 0.50f));
-            AddHorizontalCardLayout(enemyHand, 10f);
+            GameObject enemyHandObj = CreatePanel("EnemyHandPanel", canvasObj.transform, new Vector2(0.02f, 0.84f), new Vector2(0.98f, 0.99f), new Color(0.04f, 0.06f, 0.10f, 0.50f));
+            HorizontalLayoutGroup enemyHandLayout = AddHorizontalCardLayout(enemyHandObj, 8f);
+            EnemyHandUI enemyHandUI = enemyHandObj.AddComponent<EnemyHandUI>();
+            var enemyHandSo = new SerializedObject(enemyHandUI);
+            enemyHandSo.FindProperty("cardsContainer").objectReferenceValue = enemyHandObj.transform;
+            enemyHandSo.FindProperty("cardBackPrefab").objectReferenceValue = cardBackPrefab;
+            enemyHandSo.FindProperty("layoutGroup").objectReferenceValue = enemyHandLayout;
+            enemyHandSo.ApplyModifiedPropertiesWithoutUndo();
 
             // 2. EnemyBoardPanel (upper-mid battlefield)
-            GameObject enemyBoard = CreatePanel("EnemyBoardPanel", canvasObj.transform, new Vector2(0.02f, 0.59f), new Vector2(0.98f, 0.83f), new Color(0.18f, 0.09f, 0.12f, 0.55f));
-            AddHorizontalCardLayout(enemyBoard, 14f);
+            GameObject enemyBoardObj = CreatePanel("EnemyBoardPanel", canvasObj.transform, new Vector2(0.02f, 0.59f), new Vector2(0.98f, 0.83f), new Color(0.18f, 0.09f, 0.12f, 0.55f));
+            HorizontalLayoutGroup enemyBoardLayout = AddHorizontalCardLayout(enemyBoardObj, 12f);
 
             // 3. StatusPanel (center HUD strip)
-            BuildStatusPanel(canvasObj.transform);
+            StatusPanelUI statusPanelUI = BuildStatusPanel(canvasObj.transform);
 
             // 4. OwnBoardPanel (lower-mid battlefield)
-            GameObject ownBoard = CreatePanel("OwnBoardPanel", canvasObj.transform, new Vector2(0.02f, 0.25f), new Vector2(0.98f, 0.49f), new Color(0.08f, 0.15f, 0.20f, 0.55f));
-            AddHorizontalCardLayout(ownBoard, 14f);
+            GameObject ownBoardObj = CreatePanel("OwnBoardPanel", canvasObj.transform, new Vector2(0.02f, 0.25f), new Vector2(0.98f, 0.49f), new Color(0.08f, 0.15f, 0.20f, 0.55f));
+            HorizontalLayoutGroup ownBoardLayout = AddHorizontalCardLayout(ownBoardObj, 12f);
 
-            // 5. OwnHandPanel (bottom strip)
-            GameObject ownHand = CreatePanel("OwnHandPanel", canvasObj.transform, new Vector2(0.02f, 0.01f), new Vector2(0.98f, 0.24f), new Color(0.04f, 0.06f, 0.10f, 0.60f));
-            AddHorizontalCardLayout(ownHand, 12f);
+            // BoardUI controller on Canvas managing both board rows
+            BoardUI boardUI = canvasObj.AddComponent<BoardUI>();
+            var boardSo = new SerializedObject(boardUI);
+            boardSo.FindProperty("ownBoardContainer").objectReferenceValue = ownBoardObj.transform;
+            boardSo.FindProperty("enemyBoardContainer").objectReferenceValue = enemyBoardObj.transform;
+            boardSo.FindProperty("cardViewPrefab").objectReferenceValue = cardViewPrefab;
+            boardSo.FindProperty("ownLayoutGroup").objectReferenceValue = ownBoardLayout;
+            boardSo.FindProperty("enemyLayoutGroup").objectReferenceValue = enemyBoardLayout;
+            boardSo.ApplyModifiedPropertiesWithoutUndo();
 
-            // 6. MulliganPanel (overlay, inactive by default)
-            BuildMulliganPanel(canvasObj.transform);
+            // 5. OwnHandPanel (bottom strip, tight spacing so 10+ cards never overflow 1920px)
+            GameObject ownHandObj = CreatePanel("OwnHandPanel", canvasObj.transform, new Vector2(0.02f, 0.01f), new Vector2(0.98f, 0.24f), new Color(0.04f, 0.06f, 0.10f, 0.60f));
+            HorizontalLayoutGroup ownHandLayout = AddHorizontalCardLayout(ownHandObj, 6f);
+            HandUI handUI = ownHandObj.AddComponent<HandUI>();
+            var handSo = new SerializedObject(handUI);
+            handSo.FindProperty("cardsContainer").objectReferenceValue = ownHandObj.transform;
+            handSo.FindProperty("cardViewPrefab").objectReferenceValue = cardViewPrefab;
+            handSo.FindProperty("layoutGroup").objectReferenceValue = ownHandLayout;
+            handSo.FindProperty("defaultSpacing").floatValue = 6f;
+            handSo.ApplyModifiedPropertiesWithoutUndo();
 
-            // 7. ResultPanel (overlay, inactive by default)
-            BuildResultPanel(canvasObj.transform);
+            // 6. MulliganPanel (overlay, 2x5 GridLayoutGroup for 10 cards)
+            MulliganPanelUI mulliganPanelUI = BuildMulliganPanel(canvasObj.transform, cardViewPrefab);
+
+            // 7. ResultPanel (overlay)
+            ResultPanelUI resultPanelUI = BuildResultPanel(canvasObj.transform);
+
+            // 8. GameUIController orchestrator
+            GameUIController controller = canvasObj.AddComponent<GameUIController>();
+            var ctrlSo = new SerializedObject(controller);
+            ctrlSo.FindProperty("gatewaySource").objectReferenceValue = gateway;
+            ctrlSo.FindProperty("catalogSource").objectReferenceValue = catalog;
+            ctrlSo.FindProperty("statusPanel").objectReferenceValue = statusPanelUI;
+            ctrlSo.FindProperty("handUI").objectReferenceValue = handUI;
+            ctrlSo.FindProperty("enemyHandUI").objectReferenceValue = enemyHandUI;
+            ctrlSo.FindProperty("boardUI").objectReferenceValue = boardUI;
+            ctrlSo.FindProperty("mulliganPanel").objectReferenceValue = mulliganPanelUI;
+            ctrlSo.FindProperty("resultPanel").objectReferenceValue = resultPanelUI;
+            ctrlSo.ApplyModifiedPropertiesWithoutUndo();
+
+            bool ok = true;
+            ok &= VerifyObjectReference(boardUI, "cardViewPrefab");
+            ok &= VerifyObjectReference(mulliganPanelUI, "cardViewPrefab");
+            ok &= VerifyObjectReference(handUI, "cardViewPrefab");
+            ok &= VerifyObjectReference(enemyHandUI, "cardBackPrefab");
+            return ok;
         }
 
-        private static void BuildStatusPanel(Transform canvasTransform)
+        private static bool VerifyObjectReference(Object target, string propertyName)
+        {
+            if (target == null)
+            {
+                Debug.LogError($"[UIPrototypeBuilder] Verification failed: target is null for property '{propertyName}'.");
+                return false;
+            }
+
+            var so = new SerializedObject(target);
+            SerializedProperty prop = so.FindProperty(propertyName);
+            if (prop == null)
+            {
+                Debug.LogError($"[UIPrototypeBuilder] Verification failed: property '{propertyName}' not found on {target.GetType().Name}.");
+                return false;
+            }
+
+            if (prop.objectReferenceValue == null)
+            {
+                Debug.LogError($"[UIPrototypeBuilder] Verification failed: {target.GetType().Name}.{propertyName} is null after assignment!");
+                return false;
+            }
+
+            return true;
+        }
+
+        private static StatusPanelUI BuildStatusPanel(Transform canvasTransform)
         {
             GameObject statusPanel = CreatePanel("StatusPanel", canvasTransform, new Vector2(0.02f, 0.50f), new Vector2(0.98f, 0.58f), new Color(0.08f, 0.11f, 0.17f, 0.94f));
 
-            // Left: Enemy stats
-            TMP_Text enemyStats = CreateTmpText("EnemyStatsText", statusPanel.transform, "Enemy  |  Score: 0  |  Deck: 15  |  Grave: 0", 20f, FontStyles.Bold, new Color(0.95f, 0.58f, 0.58f, 1f), TextAlignmentOptions.MidlineLeft);
-            SetAnchors(enemyStats.rectTransform, new Vector2(0.01f, 0.08f), new Vector2(0.27f, 0.92f));
+            // Wider single-line NoWrap + auto-size stats texts so Grave/PASSED never wrap.
+            TMP_Text enemyStats = CreateTmpText("EnemyStatsText", statusPanel.transform, "Enemy | Score: 0 | Deck: 15 | Grave: 0", 19f, FontStyles.Bold, new Color(0.95f, 0.58f, 0.58f, 1f), TextAlignmentOptions.MidlineLeft);
+            SetAnchors(enemyStats.rectTransform, new Vector2(0.01f, 0.08f), new Vector2(0.29f, 0.92f));
+            enemyStats.textWrappingMode = TextWrappingModes.NoWrap;
             enemyStats.enableAutoSizing = true;
-            enemyStats.fontSizeMin = 14f;
-            enemyStats.fontSizeMax = 20f;
+            enemyStats.fontSizeMin = 12f;
+            enemyStats.fontSizeMax = 19f;
 
-            // Center: Turn/Phase + Target/Error Banner
             TMP_Text turnPhaseText = CreateTmpText("TurnPhaseText", statusPanel.transform, "PHASE: MULLIGAN", 22f, FontStyles.Bold, Color.white, TextAlignmentOptions.Center);
-            SetAnchors(turnPhaseText.rectTransform, new Vector2(0.28f, 0.50f), new Vector2(0.60f, 0.96f));
+            SetAnchors(turnPhaseText.rectTransform, new Vector2(0.30f, 0.50f), new Vector2(0.55f, 0.96f));
+            turnPhaseText.textWrappingMode = TextWrappingModes.NoWrap;
             turnPhaseText.enableAutoSizing = true;
-            turnPhaseText.fontSizeMin = 14f;
+            turnPhaseText.fontSizeMin = 13f;
             turnPhaseText.fontSizeMax = 22f;
 
-            TMP_Text bannerText = CreateTmpText("BannerText", statusPanel.transform, string.Empty, 17f, FontStyles.Italic, GoldAccentColor, TextAlignmentOptions.Center);
-            SetAnchors(bannerText.rectTransform, new Vector2(0.28f, 0.04f), new Vector2(0.60f, 0.48f));
+            TMP_Text bannerText = CreateTmpText("BannerText", statusPanel.transform, string.Empty, 16f, FontStyles.Italic, GoldAccentColor, TextAlignmentOptions.Center);
+            SetAnchors(bannerText.rectTransform, new Vector2(0.30f, 0.04f), new Vector2(0.55f, 0.48f));
+            bannerText.textWrappingMode = TextWrappingModes.NoWrap;
             bannerText.enableAutoSizing = true;
-            bannerText.fontSizeMin = 12f;
-            bannerText.fontSizeMax = 18f;
+            bannerText.fontSizeMin = 11f;
+            bannerText.fontSizeMax = 17f;
 
-            // Mid-right: Own stats
-            TMP_Text ownStats = CreateTmpText("OwnStatsText", statusPanel.transform, "You  |  Score: 0  |  Deck: 15  |  Grave: 0", 20f, FontStyles.Bold, new Color(0.55f, 0.88f, 0.96f, 1f), TextAlignmentOptions.MidlineRight);
-            SetAnchors(ownStats.rectTransform, new Vector2(0.61f, 0.08f), new Vector2(0.82f, 0.92f));
+            TMP_Text ownStats = CreateTmpText("OwnStatsText", statusPanel.transform, "You | Score: 0 | Deck: 15 | Grave: 0", 19f, FontStyles.Bold, new Color(0.55f, 0.88f, 0.96f, 1f), TextAlignmentOptions.MidlineRight);
+            SetAnchors(ownStats.rectTransform, new Vector2(0.56f, 0.08f), new Vector2(0.83f, 0.92f));
+            ownStats.textWrappingMode = TextWrappingModes.NoWrap;
             ownStats.enableAutoSizing = true;
-            ownStats.fontSizeMin = 14f;
-            ownStats.fontSizeMax = 20f;
+            ownStats.fontSizeMin = 12f;
+            ownStats.fontSizeMax = 19f;
 
-            // Far-right: Action buttons
-            GameObject cancelBtnObj = CreateButton("CancelTargetButton", statusPanel.transform, "Cancel", new Color(0.62f, 0.23f, 0.23f, 1f), Color.white, 18f);
-            SetAnchors(cancelBtnObj.GetComponent<RectTransform>(), new Vector2(0.83f, 0.14f), new Vector2(0.905f, 0.86f));
-            cancelBtnObj.SetActive(false);
+            Button cancelButton = CreateButton("CancelTargetButton", statusPanel.transform, "Cancel", new Color(0.62f, 0.23f, 0.23f, 1f), Color.white, 18f, out _);
+            SetAnchors(cancelButton.GetComponent<RectTransform>(), new Vector2(0.84f, 0.14f), new Vector2(0.91f, 0.86f));
+            cancelButton.gameObject.SetActive(false);
 
-            GameObject passBtnObj = CreateButton("PassButton", statusPanel.transform, "PASS", new Color(0.76f, 0.53f, 0.16f, 1f), Color.white, 20f);
-            SetAnchors(passBtnObj.GetComponent<RectTransform>(), new Vector2(0.915f, 0.14f), new Vector2(0.99f, 0.86f));
+            Button passButton = CreateButton("PassButton", statusPanel.transform, "PASS", new Color(0.76f, 0.53f, 0.16f, 1f), Color.white, 20f, out _);
+            SetAnchors(passButton.GetComponent<RectTransform>(), new Vector2(0.918f, 0.14f), new Vector2(0.99f, 0.86f));
+
+            StatusPanelUI statusUI = statusPanel.AddComponent<StatusPanelUI>();
+            var so = new SerializedObject(statusUI);
+            so.FindProperty("enemyStatsText").objectReferenceValue = enemyStats;
+            so.FindProperty("ownStatsText").objectReferenceValue = ownStats;
+            so.FindProperty("turnPhaseText").objectReferenceValue = turnPhaseText;
+            so.FindProperty("bannerText").objectReferenceValue = bannerText;
+            so.FindProperty("passButton").objectReferenceValue = passButton;
+            so.FindProperty("cancelTargetButton").objectReferenceValue = cancelButton;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            return statusUI;
         }
 
-        private static void BuildMulliganPanel(Transform canvasTransform)
+        private static MulliganPanelUI BuildMulliganPanel(Transform canvasTransform, CardView cardViewPrefab)
         {
             GameObject overlay = CreatePanel("MulliganPanel", canvasTransform, Vector2.zero, Vector2.one, new Color(0.03f, 0.04f, 0.07f, 0.90f));
-            GameObject modal = CreatePanel("Content", overlay.transform, new Vector2(0.08f, 0.08f), new Vector2(0.92f, 0.92f), new Color(0.10f, 0.13f, 0.20f, 0.98f));
+            GameObject modal = CreatePanel("Content", overlay.transform, new Vector2(0.08f, 0.06f), new Vector2(0.92f, 0.94f), new Color(0.10f, 0.13f, 0.20f, 0.98f));
 
             TMP_Text title = CreateTmpText("MulliganTitleText", modal.transform, "MULLIGAN PHASE", 36f, FontStyles.Bold, GoldAccentColor, TextAlignmentOptions.Center);
-            SetAnchors(title.rectTransform, new Vector2(0.05f, 0.88f), new Vector2(0.95f, 0.97f));
+            SetAnchors(title.rectTransform, new Vector2(0.05f, 0.89f), new Vector2(0.95f, 0.97f));
 
             TMP_Text remaining = CreateTmpText("MulliganRemainingText", modal.transform, "Click a card to redraw  |  Remaining: 3", 22f, FontStyles.Normal, Color.white, TextAlignmentOptions.Center);
-            SetAnchors(remaining.rectTransform, new Vector2(0.05f, 0.80f), new Vector2(0.95f, 0.87f));
+            SetAnchors(remaining.rectTransform, new Vector2(0.05f, 0.82f), new Vector2(0.95f, 0.88f));
 
-            GameObject cardsArea = CreatePanel("MulliganCardsContainer", modal.transform, new Vector2(0.04f, 0.16f), new Vector2(0.96f, 0.78f), new Color(0.06f, 0.08f, 0.13f, 0.70f));
+            GameObject cardsArea = CreatePanel("MulliganCardsContainer", modal.transform, new Vector2(0.04f, 0.15f), new Vector2(0.96f, 0.80f), new Color(0.06f, 0.08f, 0.13f, 0.70f));
             GridLayoutGroup grid = cardsArea.AddComponent<GridLayoutGroup>();
             grid.cellSize = new Vector2(160f, 230f);
             grid.spacing = new Vector2(18f, 18f);
@@ -309,13 +422,26 @@ namespace StrategicCardGame.UI.EditorTools
             grid.constraintCount = 5;
             grid.childAlignment = TextAnchor.MiddleCenter;
 
-            GameObject finishBtn = CreateButton("FinishMulliganButton", modal.transform, "Finish Mulligan", new Color(0.18f, 0.56f, 0.34f, 1f), Color.white, 24f);
-            SetAnchors(finishBtn.GetComponent<RectTransform>(), new Vector2(0.38f, 0.04f), new Vector2(0.62f, 0.13f));
+            Button finishBtn = CreateButton("FinishMulliganButton", modal.transform, "Finish Mulligan", new Color(0.18f, 0.56f, 0.34f, 1f), Color.white, 24f, out TMP_Text finishLabel);
+            SetAnchors(finishBtn.GetComponent<RectTransform>(), new Vector2(0.38f, 0.03f), new Vector2(0.62f, 0.12f));
+
+            // Attach MulliganPanelUI to Canvas (always active) so it can activate/deactivate overlay cleanly.
+            MulliganPanelUI mulliganUI = canvasTransform.gameObject.AddComponent<MulliganPanelUI>();
+            var so = new SerializedObject(mulliganUI);
+            so.FindProperty("panelRoot").objectReferenceValue = overlay;
+            so.FindProperty("cardsContainer").objectReferenceValue = cardsArea.transform;
+            so.FindProperty("cardViewPrefab").objectReferenceValue = cardViewPrefab;
+            so.FindProperty("titleText").objectReferenceValue = title;
+            so.FindProperty("remainingText").objectReferenceValue = remaining;
+            so.FindProperty("finishMulliganButton").objectReferenceValue = finishBtn;
+            so.FindProperty("finishButtonLabel").objectReferenceValue = finishLabel;
+            so.ApplyModifiedPropertiesWithoutUndo();
 
             overlay.SetActive(false);
+            return mulliganUI;
         }
 
-        private static void BuildResultPanel(Transform canvasTransform)
+        private static ResultPanelUI BuildResultPanel(Transform canvasTransform)
         {
             GameObject overlay = CreatePanel("ResultPanel", canvasTransform, Vector2.zero, Vector2.one, new Color(0.03f, 0.04f, 0.07f, 0.90f));
             GameObject modal = CreatePanel("Content", overlay.transform, new Vector2(0.28f, 0.25f), new Vector2(0.72f, 0.75f), new Color(0.10f, 0.13f, 0.20f, 0.98f));
@@ -329,10 +455,21 @@ namespace StrategicCardGame.UI.EditorTools
             TMP_Text detail = CreateTmpText("ResultDetailText", modal.transform, string.Empty, 20f, FontStyles.Normal, new Color(0.78f, 0.83f, 0.90f, 1f), TextAlignmentOptions.Center);
             SetAnchors(detail.rectTransform, new Vector2(0.06f, 0.30f), new Vector2(0.94f, 0.42f));
 
-            GameObject restartBtn = CreateButton("RestartButton", modal.transform, "Play Again", new Color(0.20f, 0.46f, 0.74f, 1f), Color.white, 24f);
+            Button restartBtn = CreateButton("RestartButton", modal.transform, "Play Again", new Color(0.20f, 0.46f, 0.74f, 1f), Color.white, 24f, out _);
             SetAnchors(restartBtn.GetComponent<RectTransform>(), new Vector2(0.30f, 0.08f), new Vector2(0.70f, 0.24f));
 
+            // Attach ResultPanelUI to Canvas (always active) so Awake/button listeners are guaranteed active.
+            ResultPanelUI resultUI = canvasTransform.gameObject.AddComponent<ResultPanelUI>();
+            var so = new SerializedObject(resultUI);
+            so.FindProperty("panelRoot").objectReferenceValue = overlay;
+            so.FindProperty("titleText").objectReferenceValue = title;
+            so.FindProperty("scoreText").objectReferenceValue = score;
+            so.FindProperty("detailText").objectReferenceValue = detail;
+            so.FindProperty("restartButton").objectReferenceValue = restartBtn;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
             overlay.SetActive(false);
+            return resultUI;
         }
 
         private static GameObject CreatePanel(string name, Transform parent, Vector2 anchorMin, Vector2 anchorMax, Color color)
@@ -344,7 +481,7 @@ namespace StrategicCardGame.UI.EditorTools
             return obj;
         }
 
-        private static void AddHorizontalCardLayout(GameObject target, float spacing)
+        private static HorizontalLayoutGroup AddHorizontalCardLayout(GameObject target, float spacing)
         {
             HorizontalLayoutGroup layout = target.AddComponent<HorizontalLayoutGroup>();
             layout.spacing = spacing;
@@ -354,9 +491,17 @@ namespace StrategicCardGame.UI.EditorTools
             layout.childControlHeight = false;
             layout.childForceExpandWidth = false;
             layout.childForceExpandHeight = false;
+            return layout;
         }
 
-        private static GameObject CreateButton(string name, Transform parent, string label, Color backgroundColor, Color textColor, float fontSize)
+        private static Button CreateButton(
+            string name,
+            Transform parent,
+            string label,
+            Color backgroundColor,
+            Color textColor,
+            float fontSize,
+            out TMP_Text labelText)
         {
             GameObject obj = CreateUiObject(name, parent);
             Image image = obj.AddComponent<Image>();
@@ -372,10 +517,10 @@ namespace StrategicCardGame.UI.EditorTools
             colors.disabledColor = new Color(0.55f, 0.55f, 0.55f, 0.55f);
             button.colors = colors;
 
-            TMP_Text tmp = CreateTmpText("Label", obj.transform, label, fontSize, FontStyles.Bold, textColor, TextAlignmentOptions.Center);
-            StretchFull(tmp.rectTransform, 6f, 6f, 4f, 4f);
-            tmp.raycastTarget = false;
-            return obj;
+            labelText = CreateTmpText("Label", obj.transform, label, fontSize, FontStyles.Bold, textColor, TextAlignmentOptions.Center);
+            StretchFull(labelText.rectTransform, 6f, 6f, 4f, 4f);
+            labelText.raycastTarget = false;
+            return button;
         }
 
         private static TMP_Text CreateTmpText(
