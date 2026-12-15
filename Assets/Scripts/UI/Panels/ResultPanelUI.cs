@@ -14,6 +14,7 @@ namespace StrategicCardGame.UI
         [SerializeField] private TMP_Text scoreText;
         [SerializeField] private TMP_Text detailText;
         [SerializeField] private Button restartButton;
+        [SerializeField] private Button backToLobbyButton;
 
         [Header("Title Colors")]
         [SerializeField] private Color victoryColor = new Color(0.35f, 0.92f, 0.48f, 1f);
@@ -22,12 +23,18 @@ namespace StrategicCardGame.UI
         [SerializeField] private Color abortedColor = new Color(0.95f, 0.56f, 0.28f, 1f);
 
         public event Action RestartClicked;
+        public event Action BackToLobbyClicked;
 
         private void Awake()
         {
             if (restartButton != null)
             {
                 restartButton.onClick.AddListener(HandleRestartClicked);
+            }
+
+            if (backToLobbyButton != null)
+            {
+                backToLobbyButton.onClick.AddListener(HandleBackToLobbyClicked);
             }
         }
 
@@ -37,6 +44,37 @@ namespace StrategicCardGame.UI
             {
                 restartButton.onClick.RemoveListener(HandleRestartClicked);
             }
+
+            if (backToLobbyButton != null)
+            {
+                backToLobbyButton.onClick.RemoveListener(HandleBackToLobbyClicked);
+            }
+        }
+
+        public void Hide()
+        {
+            if (panelRoot != null)
+            {
+                panelRoot.SetActive(false);
+            }
+        }
+
+        public void ShowAborted(string reason, PlayerView lastView = null)
+        {
+            if (panelRoot != null)
+            {
+                panelRoot.SetActive(true);
+            }
+
+            if (lastView != null)
+            {
+                UpdateScores(lastView);
+            }
+
+            SetOutcome(
+                "MATCH ABORTED",
+                abortedColor,
+                string.IsNullOrWhiteSpace(reason) ? "Opponent disconnected or match was aborted." : reason);
         }
 
         public void UpdateView(PlayerView view)
@@ -49,6 +87,12 @@ namespace StrategicCardGame.UI
 
             if (!visible) return;
 
+            UpdateScores(view);
+            ApplyOutcome(view);
+        }
+
+        private void UpdateScores(PlayerView view)
+        {
             int ownScore = 0;
             int enemyScore = 0;
             if (view.Players != null)
@@ -67,8 +111,6 @@ namespace StrategicCardGame.UI
             {
                 scoreText.text = $"You {ownScore}  -  {enemyScore} Enemy";
             }
-
-            ApplyOutcome(view);
         }
 
         private void ApplyOutcome(PlayerView view)
@@ -113,5 +155,6 @@ namespace StrategicCardGame.UI
         }
 
         private void HandleRestartClicked() => RestartClicked?.Invoke();
+        private void HandleBackToLobbyClicked() => BackToLobbyClicked?.Invoke();
     }
 }

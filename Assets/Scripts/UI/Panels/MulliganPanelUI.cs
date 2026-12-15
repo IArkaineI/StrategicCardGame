@@ -23,6 +23,8 @@ namespace StrategicCardGame.UI
 
         public event Action<string> CardSwapRequested;
         public event Action FinishMulliganRequested;
+        public event Action<CardView> CardHovered;
+        public event Action<CardView> CardUnhovered;
 
         private readonly List<CardView> _pool = new List<CardView>();
         private bool _canSwap;
@@ -47,10 +49,21 @@ namespace StrategicCardGame.UI
                 if (_pool[i] != null)
                 {
                     _pool[i].Clicked -= HandleCardClicked;
+                    _pool[i].Hovered -= HandleCardHovered;
+                    _pool[i].Unhovered -= HandleCardUnhovered;
                 }
             }
 
             _pool.Clear();
+        }
+
+        public void Hide()
+        {
+            _canSwap = false;
+            if (panelRoot != null)
+            {
+                panelRoot.SetActive(false);
+            }
         }
 
         public void UpdateView(PlayerView view, ICardCatalog catalog)
@@ -118,6 +131,8 @@ namespace StrategicCardGame.UI
                 CardView instance = Instantiate(cardViewPrefab, cardsContainer);
                 instance.transform.localScale = Vector3.one;
                 instance.Clicked += HandleCardClicked;
+                instance.Hovered += HandleCardHovered;
+                instance.Unhovered += HandleCardUnhovered;
                 _pool.Add(instance);
             }
 
@@ -162,6 +177,8 @@ namespace StrategicCardGame.UI
             CardSwapRequested?.Invoke(cardView.InstanceId);
         }
 
+        private void HandleCardHovered(CardView cardView) => CardHovered?.Invoke(cardView);
+        private void HandleCardUnhovered(CardView cardView) => CardUnhovered?.Invoke(cardView);
         private void HandleFinishClicked() => FinishMulliganRequested?.Invoke();
     }
 }

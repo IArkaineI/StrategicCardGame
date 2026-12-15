@@ -20,6 +20,8 @@ namespace StrategicCardGame.UI
         [SerializeField] private Color selectedCardColor = new Color(0.96f, 0.82f, 0.30f, 1f);
 
         public event Action<CardView> CardClicked;
+        public event Action<CardView> CardHovered;
+        public event Action<CardView> CardUnhovered;
 
         private readonly List<CardView> _pool = new List<CardView>();
 
@@ -30,6 +32,8 @@ namespace StrategicCardGame.UI
                 if (_pool[i] != null)
                 {
                     _pool[i].Clicked -= HandleCardClicked;
+                    _pool[i].Hovered -= HandleCardHovered;
+                    _pool[i].Unhovered -= HandleCardUnhovered;
                 }
             }
 
@@ -81,10 +85,14 @@ namespace StrategicCardGame.UI
                 CardView instance = Instantiate(cardViewPrefab, cardsContainer);
                 instance.transform.localScale = Vector3.one;
                 instance.Clicked += HandleCardClicked;
+                instance.Hovered += HandleCardHovered;
+                instance.Unhovered += HandleCardUnhovered;
                 _pool.Add(instance);
             }
         }
 
         private void HandleCardClicked(CardView cardView) => CardClicked?.Invoke(cardView);
+        private void HandleCardHovered(CardView cardView) => CardHovered?.Invoke(cardView);
+        private void HandleCardUnhovered(CardView cardView) => CardUnhovered?.Invoke(cardView);
     }
 }

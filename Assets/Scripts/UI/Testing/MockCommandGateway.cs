@@ -16,7 +16,7 @@ namespace StrategicCardGame.UI.Testing
         [SerializeField] private int randomSeed = 0;
         [SerializeField, Min(0.05f)] private float aiActionDelaySeconds = 0.4f;
         [SerializeField, Range(0, 9)] private int aiPassHandThreshold = 2;
-        [SerializeField] private bool startMatchOnStart = true;
+        [SerializeField] private bool startMatchOnStart = false;
 
         public event Action<PlayerView> ViewChanged;
         public event Action<CommandResult> CommandCompleted;

@@ -3,6 +3,8 @@ using System.Collections;
 using StrategicCardGame.Shared;
 using StrategicCardGame.UI.Testing;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
 
 namespace StrategicCardGame.UI
 {
@@ -19,9 +21,16 @@ namespace StrategicCardGame.UI
         [SerializeField] private BoardUI boardUI;
         [SerializeField] private MulliganPanelUI mulliganPanel;
         [SerializeField] private ResultPanelUI resultPanel;
+        [SerializeField] private CardPreviewPanelUI cardPreviewPanel;
+        [SerializeField] private LobbyPanelUI lobbyPanel;
 
         [Header("Feedback")]
         [SerializeField, Min(0.5f)] private float errorBannerDuration = 2.5f;
+
+        [Header("Debug Cleanup")]
+        [SerializeField] private bool suppressLegacyDebugOverlays = true;
+        [SerializeField, Min(0f)] private float delayedSuppressionDuration = 5f;
+        [SerializeField, Min(0.1f)] private float delayedSuppressionInterval = 0.5f;
 
         private ICommandGateway _gateway;
         private ICardCatalog _catalog;
@@ -30,11 +39,15 @@ namespace StrategicCardGame.UI
         private string _pendingCardInstanceId;
         private TargetType _pendingTargetType = TargetType.None;
         private Coroutine _errorBannerCoroutine;
+        private Coroutine _debugSuppressionCoroutine;
+        private NetworkGameManager _boundNetworkManager;
 
         private bool IsSelectingTarget => !string.IsNullOrEmpty(_pendingCardInstanceId);
 
         private void Awake()
         {
+            EnsureEventSystemExists();
+            SuppressLegacyDebugOverlaysIfEnabled();
             ResolveDependencies();
         }
 
@@ -47,8 +60,12 @@ namespace StrategicCardGame.UI
 
         private void Start()
         {
+            SuppressLegacyDebugOverlaysIfEnabled();
+            StartDelayedDebugSuppression();
+
             if (_gateway != null && _gateway.CurrentView != null)
             {
+                lobbyPanel?.Hide();
                 HandleViewChanged(_gateway.CurrentView);
             }
         }
@@ -57,14 +74,18 @@ namespace StrategicCardGame.UI
         {
             UnsubscribeUiEvents();
             UnsubscribeGatewayEvents();
+            UnbindNetworkDisconnect();
             StopErrorBannerCoroutine();
+            StopDelayedDebugSuppression();
         }
 
         private void OnDestroy()
         {
             UnsubscribeUiEvents();
             UnsubscribeGatewayEvents();
+            UnbindNetworkDisconnect();
             StopErrorBannerCoroutine();
+            StopDelayedDebugSuppression();
         }
 
 #if UNITY_EDITOR
@@ -84,11 +105,31 @@ namespace StrategicCardGame.UI
         }
 #endif
 
+        public void SwitchGateway(ICommandGateway newGateway)
+        {
+            if (ReferenceEquals(_gateway, newGateway))
+            {
+                if (_gateway != null && _gateway.CurrentView != null)
+                {
+                    HandleViewChanged(_gateway.CurrentView);
+                }
+                return;
+            }
+
+            UnsubscribeGatewayEvents();
+            _gateway = newGateway;
+            SubscribeGatewayEvents();
+
+            if (_gateway != null && _gateway.CurrentView != null)
+            {
+                HandleViewChanged(_gateway.CurrentView);
+            }
+        }
+
         private void ResolveDependencies()
         {
             if (_gateway == null)
             {
-                // Prefer an active spawned network gateway automatically when running multiplayer.
                 if (NetworkCommandGateway.Instance != null && NetworkCommandGateway.Instance.IsSpawned)
                 {
                     _gateway = NetworkCommandGateway.Instance;
@@ -149,22 +190,35 @@ namespace StrategicCardGame.UI
             if (handUI != null)
             {
                 handUI.CardClicked += HandleHandCardClicked;
+                handUI.CardHovered += HandleCardHovered;
+                handUI.CardUnhovered += HandleCardUnhovered;
             }
 
             if (boardUI != null)
             {
                 boardUI.TargetCardClicked += HandleBoardTargetClicked;
+                boardUI.CardHovered += HandleCardHovered;
+                boardUI.CardUnhovered += HandleCardUnhovered;
             }
 
             if (mulliganPanel != null)
             {
                 mulliganPanel.CardSwapRequested += HandleMulliganSwapRequested;
                 mulliganPanel.FinishMulliganRequested += HandleFinishMulliganRequested;
+                mulliganPanel.CardHovered += HandleCardHovered;
+                mulliganPanel.CardUnhovered += HandleCardUnhovered;
             }
 
             if (resultPanel != null)
             {
                 resultPanel.RestartClicked += HandleRestartClicked;
+                resultPanel.BackToLobbyClicked += HandleBackToLobbyClicked;
+            }
+
+            if (lobbyPanel != null)
+            {
+                lobbyPanel.OfflineDemoRequested += HandleOfflineDemoRequested;
+                lobbyPanel.OnlineMatchReady += HandleOnlineMatchReady;
             }
         }
 
@@ -179,29 +233,208 @@ namespace StrategicCardGame.UI
             if (handUI != null)
             {
                 handUI.CardClicked -= HandleHandCardClicked;
+                handUI.CardHovered -= HandleCardHovered;
+                handUI.CardUnhovered -= HandleCardUnhovered;
             }
 
             if (boardUI != null)
             {
                 boardUI.TargetCardClicked -= HandleBoardTargetClicked;
+                boardUI.CardHovered -= HandleCardHovered;
+                boardUI.CardUnhovered -= HandleCardUnhovered;
             }
 
             if (mulliganPanel != null)
             {
                 mulliganPanel.CardSwapRequested -= HandleMulliganSwapRequested;
                 mulliganPanel.FinishMulliganRequested -= HandleFinishMulliganRequested;
+                mulliganPanel.CardHovered -= HandleCardHovered;
+                mulliganPanel.CardUnhovered -= HandleCardUnhovered;
             }
 
             if (resultPanel != null)
             {
                 resultPanel.RestartClicked -= HandleRestartClicked;
+                resultPanel.BackToLobbyClicked -= HandleBackToLobbyClicked;
             }
+
+            if (lobbyPanel != null)
+            {
+                lobbyPanel.OfflineDemoRequested -= HandleOfflineDemoRequested;
+                lobbyPanel.OnlineMatchReady -= HandleOnlineMatchReady;
+            }
+        }
+
+        private void HandleOfflineDemoRequested()
+        {
+            MockCommandGateway mock = gatewaySource as MockCommandGateway
+                ?? GetComponent<MockCommandGateway>()
+                ?? FindFirstObjectByType<MockCommandGateway>();
+            if (mock == null)
+            {
+                Debug.LogError("[GameUIController] MockCommandGateway not found for Offline Demo.", this);
+                lobbyPanel?.Show("Offline demo başlatılamadı (MockCommandGateway bulunamadı).");
+                return;
+            }
+
+            UnbindNetworkDisconnect();
+            ClearTargetSelectionState();
+            StopErrorBannerCoroutine();
+            cardPreviewPanel?.HideImmediate();
+            SwitchGateway(mock);
+            mock.StartNewMatch();
+        }
+
+        private void HandleOnlineMatchReady()
+        {
+            SuppressLegacyDebugOverlaysIfEnabled();
+
+            if (NetworkCommandGateway.Instance == null)
+            {
+                Debug.LogWarning("[GameUIController] Online match started but NetworkCommandGateway.Instance is null.", this);
+                return;
+            }
+
+            ClearTargetSelectionState();
+            StopErrorBannerCoroutine();
+            cardPreviewPanel?.HideImmediate();
+            BindNetworkDisconnect();
+            SwitchGateway(NetworkCommandGateway.Instance);
+        }
+
+        private void HandleBackToLobbyClicked()
+        {
+            UnbindNetworkDisconnect();
+            ClearTargetSelectionState();
+            StopErrorBannerCoroutine();
+            cardPreviewPanel?.HideImmediate();
+            mulliganPanel?.Hide();
+            resultPanel?.Hide();
+            lobbyPanel?.Show();
+        }
+
+        private void BindNetworkDisconnect()
+        {
+            UnbindNetworkDisconnect();
+            if (NetworkGameManager.Instance == null) return;
+
+            _boundNetworkManager = NetworkGameManager.Instance;
+            _boundNetworkManager.OnPlayerDisconnected += HandleOnlineDisconnected;
+        }
+
+        private void UnbindNetworkDisconnect()
+        {
+            if (_boundNetworkManager == null) return;
+
+            _boundNetworkManager.OnPlayerDisconnected -= HandleOnlineDisconnected;
+            _boundNetworkManager = null;
+        }
+
+        private void HandleOnlineDisconnected(string reason)
+        {
+            if (!ReferenceEquals(_gateway, NetworkCommandGateway.Instance)) return;
+
+            ClearTargetSelectionState();
+            StopErrorBannerCoroutine();
+            cardPreviewPanel?.HideImmediate();
+            mulliganPanel?.Hide();
+            resultPanel?.ShowAborted(reason, _currentView);
+        }
+
+        public static void DisableAllLegacyDebugOverlays()
+        {
+            MonoBehaviour[] behaviours = FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            for (int i = 0; i < behaviours.Length; i++)
+            {
+                MonoBehaviour behaviour = behaviours[i];
+                if (behaviour == null || !behaviour.enabled) continue;
+
+                string typeName = behaviour.GetType().Name;
+                if (typeName == "NetworkDebugUI"
+                    || typeName == "GameDebugPanel"
+                    || typeName == "CardSystemTester"
+                    || typeName == "MulliganAutoSkip")
+                {
+                    behaviour.enabled = false;
+                }
+            }
+        }
+
+        private void SuppressLegacyDebugOverlaysIfEnabled()
+        {
+            if (!suppressLegacyDebugOverlays) return;
+            DisableAllLegacyDebugOverlays();
+        }
+
+        private void StartDelayedDebugSuppression()
+        {
+            if (!suppressLegacyDebugOverlays || delayedSuppressionDuration <= 0f || !isActiveAndEnabled) return;
+
+            StopDelayedDebugSuppression();
+            _debugSuppressionCoroutine = StartCoroutine(DelayedDebugSuppressionRoutine());
+        }
+
+        private IEnumerator DelayedDebugSuppressionRoutine()
+        {
+            float elapsed = 0f;
+            var wait = new WaitForSeconds(delayedSuppressionInterval);
+
+            while (elapsed < delayedSuppressionDuration)
+            {
+                yield return wait;
+                elapsed += delayedSuppressionInterval;
+                SuppressLegacyDebugOverlaysIfEnabled();
+            }
+
+            _debugSuppressionCoroutine = null;
+        }
+
+        private void StopDelayedDebugSuppression()
+        {
+            if (_debugSuppressionCoroutine != null)
+            {
+                StopCoroutine(_debugSuppressionCoroutine);
+                _debugSuppressionCoroutine = null;
+            }
+        }
+
+        private static void EnsureEventSystemExists()
+        {
+            if (EventSystem.current != null || FindFirstObjectByType<EventSystem>() != null)
+            {
+                return;
+            }
+
+            var eventObj = new GameObject("EventSystem (Auto)");
+            eventObj.AddComponent<EventSystem>();
+            InputSystemUIInputModule inputModule = eventObj.AddComponent<InputSystemUIInputModule>();
+            inputModule.AssignDefaultActions();
+        }
+
+        private void HandleCardHovered(CardView cardView)
+        {
+            if (cardPreviewPanel == null || cardView == null || cardView.BoundInstance == null) return;
+
+            cardPreviewPanel.Show(cardView.BoundInstance, cardView.BoundVisualInfo);
+        }
+
+        private void HandleCardUnhovered(CardView cardView)
+        {
+            if (cardPreviewPanel == null) return;
+
+            cardPreviewPanel.Hide(cardView != null ? cardView.InstanceId : null);
         }
 
         private void HandleViewChanged(PlayerView view)
         {
+            SuppressLegacyDebugOverlaysIfEnabled();
             _currentView = view;
             ClearTargetSelectionState();
+            cardPreviewPanel?.HideImmediate();
+            if (view != null)
+            {
+                lobbyPanel?.Hide();
+            }
             RefreshAllPanels();
         }
 
@@ -275,10 +508,15 @@ namespace StrategicCardGame.UI
         {
             ClearTargetSelectionState();
             StopErrorBannerCoroutine();
+            cardPreviewPanel?.HideImmediate();
 
             if (_gateway is MockCommandGateway mockGateway)
             {
                 mockGateway.StartNewMatch();
+            }
+            else
+            {
+                HandleBackToLobbyClicked();
             }
         }
 
@@ -328,8 +566,8 @@ namespace StrategicCardGame.UI
             if (!IsSelectingTarget) return string.Empty;
 
             return _pendingTargetType == TargetType.FriendlyCard
-                ? "Select a friendly target card on your board..."
-                : "Select an enemy target card on opponent's board...";
+                ? "Kendi sahandan bir dost hedef kart seç..."
+                : "Rakip sahadan bir düşman hedef kart seç...";
         }
 
         private bool CanLocalPlayerAct()
