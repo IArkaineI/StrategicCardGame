@@ -15,17 +15,15 @@
 //   - Core'un durumunu oyuncuya özel PlayerView'a çevirir (rakibin eli gizli kalır).
 //   - Core'da bir şey değişince StateChanged ile ağ koduna haber verir (karede en fazla bir kez).
 //
-// Sahnede kurulum (sadece ağ sahnesinde, host'ta çalışır):
-//   1. GameManager / GameEngine / CardSystem'in olduğu sahnede boş bir GameObject: "GameEngineAdapter".
-//   2. Bu script'i ekle, Inspector'daki 6 alanı sahnedeki objelere bağla.
-//   3. NetworkGameManager sahnedeyse adaptör kendini otomatik kaydeder (RegisterGameEngine).
-//   4. GameManager'ın Start()'taki otomatik başlatması ağ sahnesinde kapalı olmalı;
-//      maçı NetworkGameManager → StartMatch başlatır.
+// Sahnede kurulum:
+//   NetworkBootstrap bu script'i otomatik ekler ve Initialize ile bağlar.
+//   Inspector'dan elle bağlamaya gerek yok.
 
 using System;
 using System.Collections.Generic;
 using StrategicCardGame.Cards;
 using StrategicCardGame.Shared;
+using Unity.Netcode;
 using UnityEngine;
 
 using CoreCard = Core.CardInstance;
@@ -90,10 +88,24 @@ namespace StrategicCardGame.Integration
         {
             // Ağ objeleri sahnede geç oluşabilir; hazır olana kadar kaydı dene.
             if (_registered) return;
+            if (NetworkManager.Singleton == null || !NetworkManager.Singleton.IsServer) return;
             var network = NetworkGameManager.Instance;
             if (network == null) return;
             network.RegisterGameEngine(this);
             _registered = StateSynchronizer.Instance != null && NetworkCommandGateway.Instance != null;
+        }
+
+        /// <summary>NetworkBootstrap tarafından çağrılır; Inspector'dan bağlamaya gerek kalmaz.</summary>
+        public void Initialize(Core.GameManager gm, Core.GameEngine ge, Core.TurnManager tm,
+            Core.BoardManager bm, Core.ScoreManager sm, CardSystem cs)
+        {
+            gameManager = gm;
+            gameEngine = ge;
+            turnManager = tm;
+            boardManager = bm;
+            scoreManager = sm;
+            cardSystem = cs;
+            _registered = false;
         }
 
         private void LateUpdate() => Flush();

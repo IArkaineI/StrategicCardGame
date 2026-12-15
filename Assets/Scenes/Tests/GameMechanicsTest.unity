@@ -574,6 +574,7 @@ MonoBehaviour:
   turnManager: {fileID: 1170171004}
   boardManager: {fileID: 1899760925}
   scoreManager: {fileID: 49292807}
+  winConditionManager: {fileID: 263680008}
   cardDatabase:
   - {fileID: 11400000, guid: fef3ed480f9957f42b00bf308d2444f7, type: 2}
   - {fileID: 11400000, guid: f34be4afde019094a97b97ad6ce304fd, type: 2}

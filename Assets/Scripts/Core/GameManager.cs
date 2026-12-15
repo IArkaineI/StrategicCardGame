@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace Core
 {
@@ -27,6 +28,13 @@ namespace Core
 
         private void Start()
         {
+            // Ağ sahnesinde maçı ağ kodu başlatır, burada otomatik başlatma yok.
+            if (SceneManager.GetActiveScene().name == "NetworkTestScene")
+            {
+                Debug.Log("[GameManager] Ağ sahnesi: otomatik başlatma kapalı.");
+                return;
+            }
+
             // Test için otomatik başlat
             StartGame();
         }
@@ -128,9 +136,6 @@ namespace Core
             Debug.Log("[GameManager] Mulligan aşaması başladı");
             playerMulliganReady[0] = 0;
             playerMulliganReady[1] = 0;
-            // UI burada cardSystem.GetHand(oyuncu) ile el kartlarını gösterir,
-            // cardSystem.Mulligan(oyuncu, instanceId) ile değiştirir,
-            // cardSystem.FinishMulligan(oyuncu) ile bitirir.
         }
 
         private void OnMulliganCompleted(int playerId)
