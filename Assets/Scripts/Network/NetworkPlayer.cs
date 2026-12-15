@@ -77,5 +77,10 @@ public class NetworkPlayer : NetworkBehaviour
     {
         LatestView = JsonUtility.FromJson<PlayerView>(viewJson);
         OnLocalViewUpdated?.Invoke(LatestView);
+
+        if (StateSynchronizer.Instance != null)
+        {
+            StateSynchronizer.Instance.NotifyLocalViewChanged(LatestView);
+        }
     }
 }
