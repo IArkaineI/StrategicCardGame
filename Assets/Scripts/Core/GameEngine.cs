@@ -41,6 +41,9 @@ namespace Core
 
         public bool TryPass(int playerId)
         {
+            // Hedef seçimi bitmeden pas geçilemez
+            if (waitingForTarget) return false;
+
             if (gameManager.CurrentState != GameState.Playing)
             {
                 Debug.LogWarning("[GameEngine] Oyun Playing durumunda değil");
@@ -62,13 +65,7 @@ namespace Core
             turnManager.Pass(playerId);
             Debug.Log($"[GameEngine] Oyuncu {playerId + 1} pas geçti");
 
-            if (turnManager.BothPlayersPassed())
-            {
-                gameManager.EndGameNow();
-                return true;
-            }
-
-            turnManager.EndTurn();
+            EndTurnSafely();
             return true;
         }
 
@@ -144,7 +141,8 @@ namespace Core
 
         private void ResolveSingleTargetAbility(CardInstance card, CardData cardData, int playerId)
         {
-            List<CardInstance> validTargets = GetValidTargets(cardData.targetType, playerId);
+            // Oynanan kartı hedef listesinden çıkar (Boost kendi kendini hedef alamaz)
+            List<CardInstance> validTargets = GetValidTargets(cardData.targetType, playerId, card);
 
             if (validTargets.Count == 0)
             {
@@ -156,18 +154,24 @@ namespace Core
             pendingAbilityCard = card;
             pendingAbilityData = cardData;
             waitingForTarget = true;
+            gameManager.BeginAbilityResolution();
             GameEvents.OnTargetSelectionRequired?.Invoke(card, cardData.targetType);
         }
 
-        public void OnTargetSelected(CardInstance target)
+        public bool OnTargetSelected(int playerId, CardInstance target)
         {
             if (!waitingForTarget || pendingAbilityCard == null || pendingAbilityData == null)
             {
                 Debug.LogWarning("[GameEngine] Hedef seçimi beklenmiyor");
-                return;
+                return false;
             }
 
-            int playerId = turnManager.CurrentPlayerId;
+            if (playerId != turnManager.CurrentPlayerId || target == null)
+            {
+                Debug.LogWarning("[GameEngine] Geçersiz hedef seçimi isteği");
+                return false;
+            }
+
             int enemyId = (playerId == 0) ? 1 : 0;
 
             switch (pendingAbilityData.abilityType)
@@ -176,7 +180,7 @@ namespace Core
                     if (!boardManager.GetPlayerCards(enemyId).Contains(target))
                     {
                         Debug.LogWarning("[GameEngine] Geçersiz hedef");
-                        return;
+                        return false;
                     }
                     target.ModifyPower(-pendingAbilityData.abilityValue);
                     GameEvents.OnCardPowerChanged?.Invoke(target, target.currentPower);
@@ -188,10 +192,10 @@ namespace Core
                     break;
 
                 case AbilityType.Boost:
-                    if (!boardManager.GetPlayerCards(playerId).Contains(target))
+                    if (target == pendingAbilityCard || !boardManager.GetPlayerCards(playerId).Contains(target))
                     {
                         Debug.LogWarning("[GameEngine] Geçersiz hedef");
-                        return;
+                        return false;
                     }
                     target.ModifyPower(pendingAbilityData.abilityValue);
                     GameEvents.OnCardPowerChanged?.Invoke(target, target.currentPower);
@@ -202,7 +206,9 @@ namespace Core
             waitingForTarget = false;
             pendingAbilityCard = null;
             pendingAbilityData = null;
+            gameManager.EndAbilityResolution();
             EndTurnSafely();
+            return true;
         }
 
         private void ResolveAreaDamage(CardInstance card, CardData cardData, int playerId)
@@ -243,28 +249,40 @@ namespace Core
 
         private void ResolveDrawCard(CardInstance card, CardData cardData, int playerId)
         {
-            Debug.Log("[GameEngine] Kart çekme yeteneği tetiklendi (DeckManager entegrasyonu bekleniyor)");
+            GameEvents.OnCardsDrawing?.Invoke(playerId);
+            // Kartı çeken taraf (CardSystem) bu olayı dinler
+            GameEvents.OnDrawRequested?.Invoke(playerId, cardData.abilityValue);
             EndTurnSafely();
         }
 
         private void EndTurnSafely()
         {
-            if (gameManager.CurrentState == GameState.Playing)
-            {
-                turnManager.EndTurn();
-                CheckGameOver();
-            }
-        }
+            if (gameManager.CurrentState != GameState.Playing) return;
 
-        private void CheckGameOver()
-        {
+            AutoPassEmptyHands();
+
             if (turnManager.BothPlayersPassed())
             {
                 gameManager.EndGameNow();
+                return;
+            }
+
+            turnManager.EndTurn();
+        }
+
+        // Elinde kart kalmayan oyuncu otomatik pas geçer
+        private void AutoPassEmptyHands()
+        {
+            for (int id = 0; id < 2; id++)
+            {
+                if (!turnManager.HasPassed(id) && GameEvents.IsHandEmpty?.Invoke(id) == true)
+                {
+                    turnManager.Pass(id);
+                }
             }
         }
 
-        private List<CardInstance> GetValidTargets(TargetType targetType, int playerId)
+        private List<CardInstance> GetValidTargets(TargetType targetType, int playerId, CardInstance exclude = null)
         {
             List<CardInstance> targets = new List<CardInstance>();
             int enemyId = (playerId == 0) ? 1 : 0;
@@ -276,7 +294,8 @@ namespace Core
                     break;
 
                 case TargetType.FriendlyCard:
-                    targets.AddRange(boardManager.GetPlayerCards(playerId));
+                    foreach (var t in boardManager.GetPlayerCards(playerId))
+                        if (t != exclude) targets.Add(t);
                     break;
 
                 case TargetType.AllEnemyCards:
@@ -284,7 +303,8 @@ namespace Core
                     break;
 
                 case TargetType.AllFriendlyCards:
-                    targets.AddRange(boardManager.GetPlayerCards(playerId));
+                    foreach (var t in boardManager.GetPlayerCards(playerId))
+                        if (t != exclude) targets.Add(t);
                     break;
             }
 

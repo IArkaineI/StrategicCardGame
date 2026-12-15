@@ -17,3 +17,17 @@
 .DS_Store
 .vscode/
 *.slnx
+
+# Unity IDE proje dosyaları (otomatik üretilir, commit edilmez)
+*.csproj
+*.sln
+*.sln.DotSettings.user
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db

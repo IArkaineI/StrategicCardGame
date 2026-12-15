@@ -17,10 +17,18 @@ namespace Core
 
         public GameState CurrentState => currentState;
         public GameConfig Config => gameConfig;
+        public PlayerState GetPlayerState(int playerId) =>
+            new PlayerState(playerId, turnManager, scoreManager, boardManager);
 
         private void Awake()
         {
             playerMulliganReady = new int[2] { 0, 0 };
+        }
+
+        private void Start()
+        {
+            // Test için otomatik başlat
+            StartGame();
         }
 
         private void OnEnable()
@@ -33,16 +41,26 @@ namespace Core
             GameEvents.OnMulliganCompleted -= OnMulliganCompleted;
         }
 
+        [ContextMenu("Start Game")]
         public void StartGame()
         {
             ChangeState(GameState.InitializingGame);
         }
 
-        public void ChangeState(GameState newState)
+        // Hedef seçimi sırasında kullanılır: StartPlaying'i tekrar çalıştırmadan durum değiştirir
+        public void BeginAbilityResolution() => SetState(GameState.ResolvingAbility);
+        public void EndAbilityResolution() => SetState(GameState.Playing);
+
+        private void SetState(GameState newState)
         {
             Debug.Log($"[GameManager] State değişti: {currentState} -> {newState}");
             currentState = newState;
             GameEvents.OnGameStateChanged?.Invoke(newState);
+        }
+
+        public void ChangeState(GameState newState)
+        {
+            SetState(newState);
 
             switch (newState)
             {
@@ -84,11 +102,24 @@ namespace Core
         private void DrawStartingCards()
         {
             Debug.Log("[GameManager] Başlangıç kartları çekiliyor...");
+            if (GameEvents.OnStartingCardsRequested == null)
+            {
+                Debug.LogError("[GameManager] Kart sistemi olaya abone değil!");
+                return;
+            }
+
+            GameEvents.OnCardsDrawing?.Invoke(0);
+            GameEvents.OnCardsDrawing?.Invoke(1);
+            GameEvents.OnStartingCardsRequested.Invoke();
             Invoke(nameof(OnCardsDrawn), 0.5f);
         }
 
         private void OnCardsDrawn()
         {
+            for (int id = 0; id < 2; id++)
+            {
+                GameEvents.OnCardsDrawn?.Invoke(id, gameConfig.startingHandSize);
+            }
             ChangeState(GameState.Mulligan);
         }
 
@@ -97,6 +128,9 @@ namespace Core
             Debug.Log("[GameManager] Mulligan aşaması başladı");
             playerMulliganReady[0] = 0;
             playerMulliganReady[1] = 0;
+            // UI burada cardSystem.GetHand(oyuncu) ile el kartlarını gösterir,
+            // cardSystem.Mulligan(oyuncu, instanceId) ile değiştirir,
+            // cardSystem.FinishMulligan(oyuncu) ile bitirir.
         }
 
         private void OnMulliganCompleted(int playerId)
@@ -120,6 +154,7 @@ namespace Core
             Debug.Log("[GameManager] Yazı-tura atılıyor...");
             int firstPlayer = Random.Range(0, 2);
             turnManager.SetFirstPlayer(firstPlayer);
+            GameEvents.OnCoinFlipResult?.Invoke(firstPlayer);
             Debug.Log($"[GameManager] İlk oyuncu: Oyuncu {firstPlayer + 1}");
             Invoke(nameof(ChangeToPlaying), 1f);
         }

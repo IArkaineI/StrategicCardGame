@@ -9,14 +9,14 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c7783accd2967f98381f84f0c3f80600, type: 3}
+  m_Script: {fileID: 11500000, guid: 24b31ad6b375245cc90e9165e8e2148a, type: 3}
   m_Name: hydra
-  m_EditorClassIdentifier: Assembly-CSharp::StrategicCardGame.Shared.CardData
-  CardId: hydra
-  CardName: Hydra
-  Description: "Rakip sahadaki t\xFCm kartlara 1 hasar verir."
-  Artwork: {fileID: 0}
-  BasePower: 4
-  Ability: 3
-  AbilityValue: 1
-  Target: 4
+  m_EditorClassIdentifier: Assembly-CSharp::Core.CardData
+  cardId: hydra
+  cardName: Hydra
+  description: "Rakip sahadaki t\xFCm kartlara 1 hasar verir."
+  artwork: {fileID: 21300000, guid: 8d06b1fbf6337a74e87cb8ede53e98e4, type: 3}
+  basePower: 4
+  abilityType: 3
+  abilityValue: 1
+  targetType: 4

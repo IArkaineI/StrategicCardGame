@@ -2,7 +2,7 @@
 // Başlangıç destesinin tablosu (25 mitolojik kart, her birinden 1 adet). Kart asset'lerini oluşturan editör aracı ve testler bunu kullanır.
 // Denge değişirse ÖNCE asset'leri Inspector'dan düzenleyin; bu tablo sadece ilk kurulum ve testler içindir.
 
-using StrategicCardGame.Shared;
+using Core;
 
 namespace StrategicCardGame.Cards
 {
@@ -75,13 +75,13 @@ namespace StrategicCardGame.Cards
         /// <summary>Spec'teki değerleri bir CardData'ya yazar.</summary>
         public static void Apply(CardSpec spec, CardData target)
         {
-            target.CardId = spec.Id;
-            target.CardName = spec.Name;
-            target.Description = spec.Description;
-            target.BasePower = spec.Power;
-            target.Ability = spec.Ability;
-            target.AbilityValue = spec.Value;
-            target.Target = spec.Target;
+            target.cardId = spec.Id;
+            target.cardName = spec.Name;
+            target.description = spec.Description;
+            target.basePower = spec.Power;
+            target.abilityType = spec.Ability;
+            target.abilityValue = spec.Value;
+            target.targetType = spec.Target;
         }
     }
 }

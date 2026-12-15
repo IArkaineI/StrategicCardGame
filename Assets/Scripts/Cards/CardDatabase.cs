@@ -1,10 +1,9 @@
 // Dosya: Assets/Scripts/Cards/CardDatabase.cs
-// Kart türlerinin (CardData) cardId ile bulunmasını sağlar.
-// Saf C# sınıfıdır; sahnede bir GameObject'e eklenmez.
+// Kart türlerinin (Core.CardData) cardId ile bulunmasını sağlar. Saf C# sınıfı.
 
 using System;
 using System.Collections.Generic;
-using StrategicCardGame.Shared;
+using Core;
 
 namespace StrategicCardGame.Cards
 {
@@ -20,39 +19,29 @@ namespace StrategicCardGame.Cards
             foreach (var card in cards) Register(card);
         }
 
-        /// <summary>Destedeki bütün kart türlerinden bir veritabanı kurar.</summary>
-        public static CardDatabase FromDeck(DeckDefinition deck)
+        public static CardDatabase FromDeck(CardDeck deck)
         {
             var db = new CardDatabase();
-            db.RegisterDeck(deck);
+            if (deck != null) foreach (var e in deck.entries) if (e != null) db.Register(e.card);
             return db;
         }
 
         public int Count => _byId.Count;
-
         public IEnumerable<CardData> AllCards => _byId.Values;
 
-        /// <summary>Kartı ekler. Aynı cardId farklı bir asset'e aitse hata verir.</summary>
         public void Register(CardData card)
         {
             if (card == null) return;
-            if (string.IsNullOrWhiteSpace(card.CardId))
-                throw new ArgumentException($"CardId boş olan bir kart var: '{card.CardName}'.");
+            if (string.IsNullOrWhiteSpace(card.cardId))
+                throw new ArgumentException($"cardId boş olan bir kart var: '{card.cardName}'.");
 
-            if (_byId.TryGetValue(card.CardId, out var existing))
+            if (_byId.TryGetValue(card.cardId, out var existing))
             {
                 if (!ReferenceEquals(existing, card))
-                    throw new ArgumentException($"Aynı CardId iki farklı kartta kullanılmış: '{card.CardId}'.");
+                    throw new ArgumentException($"Aynı cardId iki farklı kartta kullanılmış: '{card.cardId}'.");
                 return;
             }
-            _byId.Add(card.CardId, card);
-        }
-
-        public void RegisterDeck(DeckDefinition deck)
-        {
-            if (deck == null || deck.Entries == null) return;
-            foreach (var entry in deck.Entries)
-                if (entry != null) Register(entry.Card);
+            _byId.Add(card.cardId, card);
         }
 
         /// <summary>Kart türünü döndürür; bulunamazsa null.</summary>
@@ -61,7 +50,5 @@ namespace StrategicCardGame.Cards
             if (cardId == null) return null;
             return _byId.TryGetValue(cardId, out var card) ? card : null;
         }
-
-        public bool Contains(string cardId) => cardId != null && _byId.ContainsKey(cardId);
     }
 }

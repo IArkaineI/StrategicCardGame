@@ -163,7 +163,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5d15fd0af7abc611fb72cb4b12559c60, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Core.ScoreManager
-  boardManager: {fileID: 0}
+  boardManager: {fileID: 1899760925}
 --- !u!1 &197945932
 GameObject:
   m_ObjectHideFlags: 0
@@ -300,7 +300,100 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5f06006dad5a40053bab64810240378f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Core.WinConditionManager
-  scoreManager: {fileID: 0}
+  scoreManager: {fileID: 49292807}
+--- !u!1 &295415431
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 295415432}
+  - component: {fileID: 295415433}
+  - component: {fileID: 295415435}
+  - component: {fileID: 295415434}
+  - component: {fileID: 295415436}
+  m_Layer: 0
+  m_Name: CardSystem
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &295415432
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 295415431}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 513651797}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &295415433
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 295415431}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6c315db59bb401c48b0f838327db36f3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::StrategicCardGame.Cards.CardSystem
+  starterDeck: {fileID: 11400000, guid: cc5809caf7f688f4e871393781583a94, type: 2}
+  gameConfig: {fileID: 11400000, guid: 9cdedd09a54a2a09aa6abcb8a469b206, type: 2}
+  randomSeed: 0
+--- !u!114 &295415434
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 295415431}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 52aee197d0c6acd258fa537d85d80373, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameDebugPanel
+  cardSystem: {fileID: 295415433}
+  gameManager: {fileID: 1062704879}
+  gameEngine: {fileID: 1599383754}
+  turnManager: {fileID: 1170171004}
+  boardManager: {fileID: 1899760925}
+--- !u!114 &295415435
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 295415431}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b395881f1188145e388773d0b1b09c43, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MulliganAutoSkip
+  cardSystem: {fileID: 295415433}
+--- !u!114 &295415436
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 295415431}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ecc551cc1b33283acab554afae517bf9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HandQueryBridge
+  cardSystem: {fileID: 295415433}
 --- !u!1 &513651796
 GameObject:
   m_ObjectHideFlags: 0
@@ -336,6 +429,7 @@ Transform:
   - {fileID: 49292806}
   - {fileID: 1599383753}
   - {fileID: 263680007}
+  - {fileID: 295415432}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1062704877
@@ -382,7 +476,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3310665a07c5d6877b13e30a6fd2ffe0, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Core.GameManager
-  gameConfig: {fileID: 0}
+  gameConfig: {fileID: 11400000, guid: 9cdedd09a54a2a09aa6abcb8a469b206, type: 2}
   turnManager: {fileID: 1170171004}
   boardManager: {fileID: 1899760925}
   scoreManager: {fileID: 49292807}
@@ -476,11 +570,36 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e887d527ff5bd788bbdcf00c41b5ce57, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Core.GameEngine
-  gameManager: {fileID: 0}
-  turnManager: {fileID: 0}
-  boardManager: {fileID: 0}
-  scoreManager: {fileID: 0}
-  cardDatabase: []
+  gameManager: {fileID: 1062704879}
+  turnManager: {fileID: 1170171004}
+  boardManager: {fileID: 1899760925}
+  scoreManager: {fileID: 49292807}
+  cardDatabase:
+  - {fileID: 11400000, guid: fef3ed480f9957f42b00bf308d2444f7, type: 2}
+  - {fileID: 11400000, guid: f34be4afde019094a97b97ad6ce304fd, type: 2}
+  - {fileID: 11400000, guid: 13515bab300b5024285aab01964ae402, type: 2}
+  - {fileID: 11400000, guid: b0a65be175116b049b22e476a25ed4bd, type: 2}
+  - {fileID: 11400000, guid: 0d5ef4111cf3f15468d3cb11c9dad582, type: 2}
+  - {fileID: 11400000, guid: da9ee149136cf6149b908460f4efbcfd, type: 2}
+  - {fileID: 11400000, guid: 4d2b2c47cff518e428f46a6d1ddfb9bb, type: 2}
+  - {fileID: 11400000, guid: 1e405c97667bb1043a6e39213fc1d050, type: 2}
+  - {fileID: 11400000, guid: befada7a913c0d74ead8c9abf998b5aa, type: 2}
+  - {fileID: 11400000, guid: c97db9f3378203841bfb7b80d0b64742, type: 2}
+  - {fileID: 11400000, guid: 8760a247b0ad64547b0db22bb2408778, type: 2}
+  - {fileID: 11400000, guid: cbcb5ee44f9476643b60ec1eda7b66fc, type: 2}
+  - {fileID: 11400000, guid: d8f38a87ee5a2bf4d91b4796071ca98a, type: 2}
+  - {fileID: 11400000, guid: 5da065f0869ff464d9bc2ad37eb99111, type: 2}
+  - {fileID: 11400000, guid: 2c9e645b2fb1a634b98dcccbf188d207, type: 2}
+  - {fileID: 11400000, guid: 3d7930c9fc58236479ba69cba9151c3b, type: 2}
+  - {fileID: 11400000, guid: e5e707dc9f4addb4da782fb03fe095c8, type: 2}
+  - {fileID: 11400000, guid: d79253c9b11d87c4abcdf2486c5ad0b6, type: 2}
+  - {fileID: 11400000, guid: cb334d027a73ed7489eb4e24542f56cf, type: 2}
+  - {fileID: 11400000, guid: 178b1696cba1e9843afeeac6fde0f40f, type: 2}
+  - {fileID: 11400000, guid: 9bc661cae79522f4c8f45e041a4a31e8, type: 2}
+  - {fileID: 11400000, guid: 89053ab7b44a6c841b1c6f2c873c12bb, type: 2}
+  - {fileID: 11400000, guid: 26a175afb0119a04da709af09e866e48, type: 2}
+  - {fileID: 11400000, guid: 4a895fe032927884c83db5f15cab0ee3, type: 2}
+  - {fileID: 11400000, guid: 65d37e261854326459fe277b5d79bf19, type: 2}
 --- !u!1 &1899760923
 GameObject:
   m_ObjectHideFlags: 0

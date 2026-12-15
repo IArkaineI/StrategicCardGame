@@ -9,14 +9,14 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c7783accd2967f98381f84f0c3f80600, type: 3}
+  m_Script: {fileID: 11500000, guid: 24b31ad6b375245cc90e9165e8e2148a, type: 3}
   m_Name: odysseus
-  m_EditorClassIdentifier: Assembly-CSharp::StrategicCardGame.Shared.CardData
-  CardId: odysseus
-  CardName: Odysseus
-  Description: "Se\xE7ilen rakip karta 2 hasar verir."
-  Artwork: {fileID: 0}
-  BasePower: 3
-  Ability: 1
-  AbilityValue: 2
-  Target: 2
+  m_EditorClassIdentifier: Assembly-CSharp::Core.CardData
+  cardId: odysseus
+  cardName: Odysseus
+  description: "Se\xE7ilen rakip karta 2 hasar verir."
+  artwork: {fileID: 21300000, guid: 3d8dd58438c1f034d91db6fd782f6bb2, type: 3}
+  basePower: 3
+  abilityType: 1
+  abilityValue: 2
+  targetType: 2
