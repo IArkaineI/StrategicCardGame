@@ -26,6 +26,8 @@ namespace StrategicCardGame.UI
         [SerializeField, Min(1f)] private float hoverScale = 1.05f;
 
         public event Action<CardView> Clicked;
+        public event Action<CardView> Hovered;
+        public event Action<CardView> Unhovered;
         public event Action<CardView, bool> HoverChanged;
 
         public string InstanceId { get; private set; }
@@ -36,6 +38,7 @@ namespace StrategicCardGame.UI
 
         private Color _defaultBackgroundColor = new Color(0.12f, 0.15f, 0.21f, 1f);
         private bool _hasCapturedDefaultColor;
+        private bool _isHovered;
 
         private void Awake()
         {
@@ -49,6 +52,12 @@ namespace StrategicCardGame.UI
         private void OnDisable()
         {
             transform.localScale = Vector3.one;
+            if (_isHovered)
+            {
+                _isHovered = false;
+                Unhovered?.Invoke(this);
+                HoverChanged?.Invoke(this, false);
+            }
         }
 
         public void Bind(CardInstance instance, CardVisualInfo visualInfo)
@@ -64,19 +73,24 @@ namespace StrategicCardGame.UI
                 ApplyText(powerText, string.Empty);
                 ApplyText(descriptionText, string.Empty);
                 ApplyArtwork(null);
+                SetNameVisible(true);
                 return;
             }
 
             InstanceId = instance.InstanceId ?? string.Empty;
             CardId = instance.CardId ?? string.Empty;
 
+            Sprite artwork = visualInfo != null ? visualInfo.Artwork : null;
+            bool hasArtwork = artwork != null;
             string displayName = visualInfo != null ? visualInfo.CardName : CardId;
             string displayDesc = visualInfo != null ? visualInfo.Description : string.Empty;
             int basePower = visualInfo != null ? visualInfo.BasePower : instance.CurrentPower;
 
+            // Artwork images already include the card title; show nameText only as fallback when artwork is missing.
+            ApplyArtwork(artwork);
             ApplyText(nameText, displayName);
+            SetNameVisible(!hasArtwork);
             ApplyText(descriptionText, displayDesc);
-            ApplyArtwork(visualInfo != null ? visualInfo.Artwork : null);
             ApplyPower(instance.CurrentPower, basePower);
         }
 
@@ -119,15 +133,25 @@ namespace StrategicCardGame.UI
 
         public void OnPointerEnter(PointerEventData eventData)
         {
-            if (!IsInteractable) return;
+            if (BoundInstance == null) return;
 
-            transform.localScale = Vector3.one * hoverScale;
+            _isHovered = true;
+            if (IsInteractable)
+            {
+                transform.localScale = Vector3.one * hoverScale;
+            }
+
+            Hovered?.Invoke(this);
             HoverChanged?.Invoke(this, true);
         }
 
         public void OnPointerExit(PointerEventData eventData)
         {
             transform.localScale = Vector3.one;
+            if (!_isHovered) return;
+
+            _isHovered = false;
+            Unhovered?.Invoke(this);
             HoverChanged?.Invoke(this, false);
         }
 
@@ -157,6 +181,14 @@ namespace StrategicCardGame.UI
             artworkImage.sprite = sprite;
             artworkImage.preserveAspect = true;
             artworkImage.color = sprite != null ? Color.white : missingArtworkColor;
+        }
+
+        private void SetNameVisible(bool visible)
+        {
+            if (nameText != null)
+            {
+                nameText.gameObject.SetActive(visible);
+            }
         }
 
         private static void ApplyText(TMP_Text label, string value)

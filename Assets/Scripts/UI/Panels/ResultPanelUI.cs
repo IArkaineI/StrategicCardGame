@@ -14,6 +14,7 @@ namespace StrategicCardGame.UI
         [SerializeField] private TMP_Text scoreText;
         [SerializeField] private TMP_Text detailText;
         [SerializeField] private Button restartButton;
+        [SerializeField] private Button backToLobbyButton;
 
         [Header("Title Colors")]
         [SerializeField] private Color victoryColor = new Color(0.35f, 0.92f, 0.48f, 1f);
@@ -22,12 +23,18 @@ namespace StrategicCardGame.UI
         [SerializeField] private Color abortedColor = new Color(0.95f, 0.56f, 0.28f, 1f);
 
         public event Action RestartClicked;
+        public event Action BackToLobbyClicked;
 
         private void Awake()
         {
             if (restartButton != null)
             {
                 restartButton.onClick.AddListener(HandleRestartClicked);
+            }
+
+            if (backToLobbyButton != null)
+            {
+                backToLobbyButton.onClick.AddListener(HandleBackToLobbyClicked);
             }
         }
 
@@ -36,6 +43,19 @@ namespace StrategicCardGame.UI
             if (restartButton != null)
             {
                 restartButton.onClick.RemoveListener(HandleRestartClicked);
+            }
+
+            if (backToLobbyButton != null)
+            {
+                backToLobbyButton.onClick.RemoveListener(HandleBackToLobbyClicked);
+            }
+        }
+
+        public void Hide()
+        {
+            if (panelRoot != null)
+            {
+                panelRoot.SetActive(false);
             }
         }
 
@@ -113,5 +133,6 @@ namespace StrategicCardGame.UI
         }
 
         private void HandleRestartClicked() => RestartClicked?.Invoke();
+        private void HandleBackToLobbyClicked() => BackToLobbyClicked?.Invoke();
     }
 }
