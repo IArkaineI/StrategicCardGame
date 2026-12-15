@@ -77,9 +77,8 @@ public class NetworkPlayer : NetworkBehaviour
     {
         LatestView = JsonUtility.FromJson<PlayerView>(viewJson);
         OnLocalViewUpdated?.Invoke(LatestView);
-
-        // Gelen özel görünümü UI katmanına ilet.
-        // NetworkCommandGateway.ViewChanged buradan beslenir.
+        
+        
         if (StateSynchronizer.Instance != null)
         {
             StateSynchronizer.Instance.NotifyLocalViewChanged(LatestView);
