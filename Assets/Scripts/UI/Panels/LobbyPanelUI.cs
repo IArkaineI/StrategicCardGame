@@ -34,6 +34,7 @@ namespace StrategicCardGame.UI
 
         private string _currentRoomCode = string.Empty;
         private bool _isBusy;
+        private bool _isWaitingInOnlineSession;
         private bool _isHiddenByMatch;
         private bool _isSubscribedToNetwork;
         private NetworkGameManager _boundNetworkGameManager;
@@ -113,6 +114,7 @@ namespace StrategicCardGame.UI
         {
             _isHiddenByMatch = false;
             _isBusy = false;
+            _isWaitingInOnlineSession = false;
             DisableLegacyDebugOverlayIfConfigured();
             _currentRoomCode = string.Empty;
 
@@ -156,7 +158,7 @@ namespace StrategicCardGame.UI
 
         private async void HandleCreateRoomClicked()
         {
-            if (_isBusy) return;
+            if (_isBusy || _isWaitingInOnlineSession) return;
 
             LobbyManager lobbyManager = ResolveLobbyManager();
             if (lobbyManager == null)
@@ -169,6 +171,7 @@ namespace StrategicCardGame.UI
             SetInteractableState(false);
             SetStatus("Çevrimiçi oda oluşturuluyor...", normalStatusColor);
 
+            bool created = false;
             try
             {
                 string code = await lobbyManager.CreateLobbyAsync();
@@ -176,6 +179,8 @@ namespace StrategicCardGame.UI
 
                 if (!string.IsNullOrWhiteSpace(code))
                 {
+                    created = true;
+                    _isWaitingInOnlineSession = true;
                     _currentRoomCode = code;
                     UpdateRoomCodeDisplay(code);
                     SetStatus("Oda kodu hazır! Rakibin bağlanması bekleniyor...", successStatusColor);
@@ -197,7 +202,8 @@ namespace StrategicCardGame.UI
                 if (this)
                 {
                     _isBusy = false;
-                    SetInteractableState(true);
+                    // Keep Create/Join locked once room is active so a second click cannot trigger StartHost failure.
+                    SetInteractableState(!created);
                 }
             }
         }
@@ -212,7 +218,7 @@ namespace StrategicCardGame.UI
 
         private async void HandleJoinRoomClicked()
         {
-            if (_isBusy) return;
+            if (_isBusy || _isWaitingInOnlineSession) return;
 
             string enteredCode = roomCodeInput != null ? roomCodeInput.text.Trim() : string.Empty;
             if (string.IsNullOrWhiteSpace(enteredCode))
@@ -232,13 +238,15 @@ namespace StrategicCardGame.UI
             SetInteractableState(false);
             SetStatus($"Odaya bağlanılıyor ({enteredCode})...", normalStatusColor);
 
+            bool joined = false;
             try
             {
-                bool joined = await lobbyManager.JoinLobbyByCodeAsync(enteredCode);
+                joined = await lobbyManager.JoinLobbyByCodeAsync(enteredCode);
                 if (!this) return;
 
                 if (joined)
                 {
+                    _isWaitingInOnlineSession = true;
                     SetStatus("Bağlantı başlatıldı! Maçın başlaması bekleniyor...", successStatusColor);
                     TryBindNetworkEvents();
                 }
@@ -258,7 +266,8 @@ namespace StrategicCardGame.UI
                 if (this)
                 {
                     _isBusy = false;
-                    SetInteractableState(true);
+                    // Keep Join/Create locked while connecting to avoid duplicate StartClient/StartHost calls.
+                    SetInteractableState(!joined);
                 }
             }
         }
@@ -319,16 +328,20 @@ namespace StrategicCardGame.UI
 
         private void HandleOnlineMatchStarted()
         {
+            DisableLegacyDebugOverlayIfConfigured();
             if (panelRoot == null || !panelRoot.activeSelf) return;
 
+            _isWaitingInOnlineSession = false;
             Hide();
             OnlineMatchReady?.Invoke();
         }
 
         private void HandleNetworkDisconnected(string reason)
         {
+            _isWaitingInOnlineSession = false;
             if (panelRoot != null && panelRoot.activeSelf)
             {
+                SetInteractableState(true);
                 SetStatus(string.IsNullOrWhiteSpace(reason) ? "Bağlantı kesildi." : reason, errorStatusColor);
             }
         }
@@ -368,14 +381,7 @@ namespace StrategicCardGame.UI
         {
             if (!disableLegacyNetworkDebugUI) return;
 
-            NetworkDebugUI[] legacyOverlays = FindObjectsByType<NetworkDebugUI>(FindObjectsSortMode.None);
-            for (int i = 0; i < legacyOverlays.Length; i++)
-            {
-                if (legacyOverlays[i] != null && legacyOverlays[i].enabled)
-                {
-                    legacyOverlays[i].enabled = false;
-                }
-            }
+            GameUIController.DisableAllLegacyDebugOverlays();
         }
 
         private static LobbyManager ResolveLobbyManager()

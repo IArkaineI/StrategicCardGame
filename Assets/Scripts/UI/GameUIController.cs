@@ -27,6 +27,11 @@ namespace StrategicCardGame.UI
         [Header("Feedback")]
         [SerializeField, Min(0.5f)] private float errorBannerDuration = 2.5f;
 
+        [Header("Debug Cleanup")]
+        [SerializeField] private bool suppressLegacyDebugOverlays = true;
+        [SerializeField, Min(0f)] private float delayedSuppressionDuration = 5f;
+        [SerializeField, Min(0.1f)] private float delayedSuppressionInterval = 0.5f;
+
         private ICommandGateway _gateway;
         private ICardCatalog _catalog;
         private PlayerView _currentView;
@@ -34,6 +39,7 @@ namespace StrategicCardGame.UI
         private string _pendingCardInstanceId;
         private TargetType _pendingTargetType = TargetType.None;
         private Coroutine _errorBannerCoroutine;
+        private Coroutine _debugSuppressionCoroutine;
         private NetworkGameManager _boundNetworkManager;
 
         private bool IsSelectingTarget => !string.IsNullOrEmpty(_pendingCardInstanceId);
@@ -41,6 +47,7 @@ namespace StrategicCardGame.UI
         private void Awake()
         {
             EnsureEventSystemExists();
+            SuppressLegacyDebugOverlaysIfEnabled();
             ResolveDependencies();
         }
 
@@ -53,6 +60,9 @@ namespace StrategicCardGame.UI
 
         private void Start()
         {
+            SuppressLegacyDebugOverlaysIfEnabled();
+            StartDelayedDebugSuppression();
+
             if (_gateway != null && _gateway.CurrentView != null)
             {
                 lobbyPanel?.Hide();
@@ -66,6 +76,7 @@ namespace StrategicCardGame.UI
             UnsubscribeGatewayEvents();
             UnbindNetworkDisconnect();
             StopErrorBannerCoroutine();
+            StopDelayedDebugSuppression();
         }
 
         private void OnDestroy()
@@ -74,6 +85,7 @@ namespace StrategicCardGame.UI
             UnsubscribeGatewayEvents();
             UnbindNetworkDisconnect();
             StopErrorBannerCoroutine();
+            StopDelayedDebugSuppression();
         }
 
 #if UNITY_EDITOR
@@ -275,6 +287,8 @@ namespace StrategicCardGame.UI
 
         private void HandleOnlineMatchReady()
         {
+            SuppressLegacyDebugOverlaysIfEnabled();
+
             if (NetworkCommandGateway.Instance == null)
             {
                 Debug.LogWarning("[GameUIController] Online match started but NetworkCommandGateway.Instance is null.", this);
@@ -327,6 +341,63 @@ namespace StrategicCardGame.UI
             resultPanel?.ShowAborted(reason, _currentView);
         }
 
+        public static void DisableAllLegacyDebugOverlays()
+        {
+            MonoBehaviour[] behaviours = FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            for (int i = 0; i < behaviours.Length; i++)
+            {
+                MonoBehaviour behaviour = behaviours[i];
+                if (behaviour == null || !behaviour.enabled) continue;
+
+                string typeName = behaviour.GetType().Name;
+                if (typeName == "NetworkDebugUI"
+                    || typeName == "GameDebugPanel"
+                    || typeName == "CardSystemTester"
+                    || typeName == "MulliganAutoSkip")
+                {
+                    behaviour.enabled = false;
+                }
+            }
+        }
+
+        private void SuppressLegacyDebugOverlaysIfEnabled()
+        {
+            if (!suppressLegacyDebugOverlays) return;
+            DisableAllLegacyDebugOverlays();
+        }
+
+        private void StartDelayedDebugSuppression()
+        {
+            if (!suppressLegacyDebugOverlays || delayedSuppressionDuration <= 0f || !isActiveAndEnabled) return;
+
+            StopDelayedDebugSuppression();
+            _debugSuppressionCoroutine = StartCoroutine(DelayedDebugSuppressionRoutine());
+        }
+
+        private IEnumerator DelayedDebugSuppressionRoutine()
+        {
+            float elapsed = 0f;
+            var wait = new WaitForSeconds(delayedSuppressionInterval);
+
+            while (elapsed < delayedSuppressionDuration)
+            {
+                yield return wait;
+                elapsed += delayedSuppressionInterval;
+                SuppressLegacyDebugOverlaysIfEnabled();
+            }
+
+            _debugSuppressionCoroutine = null;
+        }
+
+        private void StopDelayedDebugSuppression()
+        {
+            if (_debugSuppressionCoroutine != null)
+            {
+                StopCoroutine(_debugSuppressionCoroutine);
+                _debugSuppressionCoroutine = null;
+            }
+        }
+
         private static void EnsureEventSystemExists()
         {
             if (EventSystem.current != null || FindFirstObjectByType<EventSystem>() != null)
@@ -356,6 +427,7 @@ namespace StrategicCardGame.UI
 
         private void HandleViewChanged(PlayerView view)
         {
+            SuppressLegacyDebugOverlaysIfEnabled();
             _currentView = view;
             ClearTargetSelectionState();
             cardPreviewPanel?.HideImmediate();
